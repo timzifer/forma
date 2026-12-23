@@ -31,6 +31,7 @@ type Engine struct {
 	bidi   bidi.Paragraph
 	levels []bidi.Level
 	feats  []shaping.Feature
+	open   []open
 	arena  []shaping.Glyph // glyphs that are not in the cache
 
 	text     string
@@ -61,10 +62,12 @@ type item struct {
 // A piece is what came out of shaping an item or a part of it.
 type piece struct {
 	item   int32
+	start  int32 // what the clusters of the glyphs count from
 	glyphs []shaping.Glyph
 }
 
-// A cluster is the least text that has glyphs of its own.
+// A cluster is the least text that has glyphs of its own, one or more
+// characters.
 type cluster struct {
 	start, end int32
 	piece      int32
@@ -189,6 +192,7 @@ func (e *Engine) itemize(next int) int {
 	text := e.text
 	script, known := ucd.Common, false
 	first := 0 // of the items whose script is not known yet
+	e.open = e.open[:0]
 	for i := start; i < stop; {
 		j := i + 1
 		for j < stop && l.breaks[j]&segment.Grapheme == 0 {
@@ -212,6 +216,9 @@ func (e *Engine) itemize(next int) int {
 			}
 		}
 		it.script = script
+		if r == '(' || r == ')' || r == '[' || r == ']' || r == '{' || r == '}' || r >= 0xAB {
+			it.script = e.bracket(r, script)
+		}
 		it.font = l.styles[st].choose(text[i:j])
 		i = j
 		if n := len(e.items); n > 0 {
@@ -227,6 +234,40 @@ func (e *Engine) itemize(next int) int {
 		e.items = append(e.items, it)
 	}
 	return next
+}
+
+// open is a bracket that is not closed yet.
+type open struct {
+	close  rune
+	script ucd.Script
+}
+
+// bracket returns the script for a character that has none: a closing bracket
+// has that of the opening one.
+func (e *Engine) bracket(r rune, s ucd.Script) ucd.Script {
+	if ucd.Lookup(r).Bidi != ucd.BidiON {
+		return s
+	}
+	other, closes, ok := ucd.Bracket(r)
+	if !ok {
+		return s
+	}
+	if !closes {
+		if len(e.open) < 32 {
+			e.open = append(e.open, open{other, s})
+		}
+		return s
+	}
+	for i := len(e.open) - 1; i >= 0; i-- {
+		if e.open[i].close == r {
+			if e.open[i].script != ucd.Common {
+				s = e.open[i].script
+			}
+			e.open = e.open[:i]
+			break
+		}
+	}
+	return s
 }
 
 // choose returns the font for a character.
@@ -325,7 +366,7 @@ func (e *Engine) shape(dst []cluster, i int, start, end int32) []cluster {
 	st := &e.l.styles[it.style]
 	n := int32(len(e.pieces))
 	glyphs := e.glyphs(it, st, int(start), int(end))
-	e.pieces = append(e.pieces, piece{int32(i), glyphs})
+	e.pieces = append(e.pieces, piece{int32(i), start, glyphs})
 	letter := float64(st.LetterSpacing)
 	if joins(it.script) {
 		letter = 0
@@ -345,10 +386,6 @@ func (e *Engine) shape(dst []cluster, i int, start, end int32) []cluster {
 				c.flags |= isUnsafe
 			}
 			g += step
-			// Fonts can make a ligature of a glyph without a width and another.
-			if g >= 0 && g < len(glyphs) && glyphs[g].Cluster != at && sum == 0 && e.zeroLetter(start+at) {
-				at = glyphs[g].Cluster
-			}
 		}
 		if step > 0 {
 			c.g1 = int32(g)
@@ -356,6 +393,14 @@ func (e *Engine) shape(dst []cluster, i int, start, end int32) []cluster {
 			c.g0, c.g1 = int32(g+1), c.g1+1
 		}
 		c.adv = float64(sum) * it.scale
+		if len(dst) > first && (e.l.breaks[c.start]&segment.Grapheme == 0 || sum == 0 && e.zeroLetter(c.start)) {
+			// It belongs to the character before, or it is part of a ligature
+			// that the font made of a glyph and one without a width.
+			p := &dst[len(dst)-1]
+			p.g0, p.g1 = min(p.g0, c.g0), max(p.g1, c.g1)
+			p.adv += c.adv
+			continue
+		}
 		dst = append(dst, c)
 	}
 	if len(dst) == first {
@@ -392,7 +437,7 @@ func (e *Engine) shape(dst []cluster, i int, start, end int32) []cluster {
 }
 
 // zeroLetter reports whether a letter that has no width is written together with
-// the next.
+// the one before it.
 func (e *Engine) zeroLetter(at int32) bool {
 	r, _ := utf8.DecodeRuneInString(e.text[at:])
 	p := ucd.Lookup(r)

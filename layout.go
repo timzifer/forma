@@ -436,3 +436,27 @@ func (l *Layout) LineEnd(p Position) Position {
 	i := l.lineOf(Position{l.snap(p.Offset), p.Upstream})
 	return l.settle(Position{l.lines[i].End, true}, i)
 }
+
+// Underline returns the rectangle of a line below the run.
+func (r *Run) Underline() Rect {
+	if r.Font == nil {
+		return Rect{}
+	}
+	m := r.Font.Metrics()
+	return r.rule(m.UnderlinePosition, m.UnderlineThickness)
+}
+
+// Strikeout returns the rectangle of a line through the run.
+func (r *Run) Strikeout() Rect {
+	if r.Font == nil {
+		return Rect{}
+	}
+	m := r.Font.Metrics()
+	return r.rule(m.StrikeoutPosition, m.StrikeoutThickness)
+}
+
+func (r *Run) rule(top, thickness float32) Rect {
+	scale := r.Size / float32(r.Font.UnitsPerEm())
+	y := r.Baseline - float32(top*scale)
+	return Rect{r.X, y, r.X + r.Width, y + float32(thickness*scale)}
+}

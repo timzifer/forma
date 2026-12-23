@@ -2,8 +2,10 @@ package forma
 
 import (
 	"slices"
+	"unicode/utf8"
 
 	"github.com/timzifer/forma/bidi"
+	"github.com/timzifer/forma/internal/ucd"
 	"github.com/timzifer/forma/segment"
 )
 
@@ -132,7 +134,7 @@ func (e *Engine) fill(taken *int, width float64) int {
 		}
 		if i > 0 && e.mayBreak(c) {
 			if over {
-				return e.cut(taken, i)
+				return e.cut(taken, i, c.start)
 			}
 			if p := &e.buf[i-1]; p.flags&isHyphen == 0 || x+e.hyphenWidth(p) <= limit {
 				best = i
@@ -142,7 +144,7 @@ func (e *Engine) fill(taken *int, width float64) int {
 			// A cut can change glyphs, and then the text before it may no longer
 			// fit.
 			for best > 0 {
-				if k := e.cut(taken, best); e.ends(k, width) {
+				if k := e.cut(taken, best, e.buf[best].start); e.ends(k, width) {
 					return k
 				}
 				e.uncut()
@@ -150,12 +152,7 @@ func (e *Engine) fill(taken *int, width float64) int {
 				}
 			}
 			if e.p.Wrap != WholeWords && !over {
-				for k := max(i, 1); ; k-- {
-					if n := e.cut(taken, k); k == 1 || e.ends(n, width) {
-						return n
-					}
-					e.uncut()
-				}
+				return e.split(taken, i, width)
 			}
 			over = true
 		}
@@ -178,14 +175,55 @@ func (e *Engine) uncut() {
 	}
 }
 
-// cut makes it possible to break the line before cluster k of the buffer, by
-// shaping what is around again if need be. It returns the number of clusters
-// before the cut, which can change.
-func (e *Engine) cut(taken *int, k int) int {
+// split breaks the line between any two characters, as late as they fit. No
+// cluster after k does.
+func (e *Engine) split(taken *int, k int, width float64) int {
+	start := e.buf[0].start
+	at := e.buf[k].end
+	for {
+		// The character before.
+		for at--; at > start && e.l.breaks[at]&segment.Grapheme == 0; at-- {
+		}
+		for k > 0 && e.buf[k].start >= at {
+			k--
+		}
+		if at <= start {
+			// Not even one fits.
+			for at = start + 1; at < e.buf[0].end && e.l.breaks[at]&segment.Grapheme == 0; {
+				at++
+			}
+			if at == e.buf[0].end {
+				if len(e.buf) == 1 && !e.pull(taken) {
+					return 1
+				}
+				return e.cut(taken, 1, at)
+			}
+			return e.cut(taken, 0, at)
+		}
+		j := k
+		if e.buf[k].end == at {
+			if j++; j == len(e.buf) && !e.pull(taken) {
+				return j
+			}
+		}
+		if n := e.cut(taken, j, at); e.ends(n, width) {
+			return n
+		}
+		e.uncut()
+	}
+}
+
+// cut makes it possible to break the line at a place in cluster k of the buffer
+// or before it, by shaping what is around again if need be. It returns the
+// number of clusters before the cut, which can change.
+func (e *Engine) cut(taken *int, k int, at int32) int {
 	e.alt = e.alt[:0]
-	if k < len(e.buf) && e.buf[k].flags&isUnsafe != 0 {
+	if k < len(e.buf) && (e.buf[k].flags&isUnsafe != 0 || at > e.buf[k].start) {
 		c := e.buf[k]
-		from, to := k-1, k+1
+		from, to := k, k+1
+		if at == c.start {
+			from--
+		}
 		for from > 0 && e.buf[from].flags&isUnsafe != 0 {
 			from--
 		}
@@ -194,9 +232,9 @@ func (e *Engine) cut(taken *int, k int) int {
 		}
 		end := e.buf[to-1].end
 		item := int(e.pieces[c.piece].item)
-		e.alt = e.shape(e.alt[:0], item, e.buf[from].start, c.start)
+		e.alt = e.shape(e.alt[:0], item, e.buf[from].start, at)
 		n := from + len(e.alt)
-		e.alt = e.shape(e.alt, item, c.start, end)
+		e.alt = e.shape(e.alt, item, at, end)
 		e.from, e.old = from, append(e.old[:0], e.buf[from:to]...)
 		e.buf = slices.Replace(e.buf, from, to, e.alt...)
 		k = n
@@ -219,7 +257,7 @@ func (e *Engine) extra(s string, like *cluster, level bidi.Level) (cluster, floa
 	e.items = append(e.items, it)
 	gs := e.glyphs(&it, st, 0, len(s))
 	e.text, e.par = text, par
-	e.pieces = append(e.pieces, piece{int32(len(e.items) - 1), gs})
+	e.pieces = append(e.pieces, piece{int32(len(e.items) - 1), 0, gs})
 	sum := int64(0)
 	for i := range gs {
 		sum += int64(gs[i].XAdvance)
@@ -273,7 +311,10 @@ func (e *Engine) ellipsis(taken *int, width float64) int {
 			x += c.adv
 		}
 		for k > 0 {
-			n := e.cut(taken, k)
+			if k == len(e.buf) {
+				break
+			}
+			n := e.cut(taken, k, e.buf[k].start)
 			if e.fits(e.buf[:n], width-w) {
 				k = n
 				break
@@ -404,8 +445,8 @@ func (e *Engine) spaces(cs []cluster, q *part) int32 {
 	return at
 }
 
-// justify widens a line by extra pixels, between words or, without them, where
-// the line could be broken. It returns by how much it did.
+// justify widens a line by extra pixels: at spaces, and between characters of
+// scripts that are written without them. It returns by how much it did.
 func (e *Engine) justify(cs []cluster, extra float64) float64 {
 	if !(extra > 0) {
 		return 0
@@ -417,31 +458,41 @@ func (e *Engine) justify(cs []cluster, extra float64) float64 {
 		}
 	}
 	cs = cs[from:]
-	for _, spaces := range []bool{true, false} {
-		at := func(i int) bool {
-			if spaces {
-				return cs[i].flags&isSpace != 0 || e.text[cs[i].start:cs[i].end] == "\u00A0"
-			}
-			return i+1 < len(cs) && cs[i+1].flags&isExtra == 0 && e.l.breaks[cs[i+1].start]&segment.Line != 0
+	n := 0
+	for i := range cs {
+		if e.stretches(cs, i) {
+			n++
 		}
-		n := 0
-		for i := range cs {
-			if at(i) {
-				n++
-			}
-		}
-		if n == 0 {
-			continue
-		}
-		each := extra / float64(n)
-		for i := range cs {
-			if at(i) {
-				cs[i].adv += each
-			}
-		}
-		return extra
 	}
-	return 0
+	if n == 0 {
+		return 0
+	}
+	each := extra / float64(n)
+	for i := range cs {
+		if e.stretches(cs, i) {
+			cs[i].adv += each
+		}
+	}
+	return extra
+}
+
+// stretches reports whether a justified line can be wider after a cluster.
+func (e *Engine) stretches(cs []cluster, i int) bool {
+	c := &cs[i]
+	if c.flags&isSpace != 0 {
+		return true
+	}
+	if c.flags&isExtra != 0 || c.start == c.end {
+		return false
+	}
+	r, _ := utf8.DecodeRuneInString(e.text[c.start:])
+	if r < 0x80 {
+		return false
+	}
+	if r == 0xA0 {
+		return true
+	}
+	return ucd.Lookup(r).Flags&ucd.Wide != 0 && i+1 < len(cs) && cs[i+1].flags&(isExtra|isSpace) == 0 && e.l.breaks[cs[i+1].start]&segment.Line != 0
 }
 
 // run places the glyphs of a part from x on and returns where it ends.
@@ -460,7 +511,8 @@ func (e *Engine) run(cs []cluster, q *part, x, baseline float64) float64 {
 			c = &cs[q.to-1-i]
 		}
 		l.boxes = append(l.boxes, box{start: c.start, end: c.end, x: float32(x), width: float32(c.adv), level: q.level})
-		gs := e.pieces[c.piece].glyphs[c.g0:c.g1]
+		pc := &e.pieces[c.piece]
+		gs := pc.glyphs[c.g0:c.g1]
 		sum, pen := int64(0), x
 		for k := range gs {
 			sum += int64(gs[k].XAdvance)
@@ -472,8 +524,12 @@ func (e *Engine) run(cs []cluster, q *part, x, baseline float64) float64 {
 		units := int64(0)
 		for k := range gs {
 			g := &gs[k]
+			at := c.start
+			if c.flags&isExtra == 0 {
+				at = pc.start + g.Cluster
+			}
 			l.glyphs = append(l.glyphs, Glyph{
-				GID: g.GID, Cluster: c.start,
+				GID: g.GID, Cluster: at,
 				X:       float32(pen + float64(float64(units+int64(g.XOffset))*it.scale)),
 				Y:       float32(baseline - float64(st.Shift) - float64(float64(g.YOffset)*it.scale)),
 				Advance: float32(float64(g.XAdvance) * it.scale),
