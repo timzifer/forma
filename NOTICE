@@ -13,6 +13,10 @@ include the work of others:
   the format, as in RFC 7932 and in Google's Brotli, under the MIT License:
   Copyright (c) 2009, 2010, 2013-2016 by the Brotli Authors.
 
+- The dictionaries in words/ are made from those of ICU, under the licenses in the file
+  LICENSE beside each of them: the Unicode License v3, and for Lao and Burmese also
+  BSD licenses. The way they are used, in segment/dictionary.go, follows ICU too.
+
 - The fonts in fonts/ are under the licenses in the file LICENSE.txt beside each of
   them: the SIL Open Font License, and for goregular a BSD license.
 

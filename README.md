@@ -56,7 +56,20 @@ for _, run := range layout.Runs() {
   [stilus](https://github.com/timzifer/stilus) canvas and keeps glyphs.
 
 Unicode 18 is supported throughout. Vertical text can be shaped but not laid out
-yet. There is no hinting and no dictionary for line breaks in Thai or Khmer.
+yet, and there is no hinting.
+
+## Thai, Lao, Khmer and Burmese
+
+These are written without spaces between words, so that it takes a dictionary to
+find where a line can break. A program that needs them asks for them, as they are
+1.2 MB:
+
+```go
+engine := forma.Engine{Dictionaries: words.All()}
+```
+
+or takes the ones it needs, such as `thai.Dictionary` from `forma/words/thai`.
+Without, a line breaks at spaces, or anywhere if a word is too long for it.
 
 ## Fonts of the system
 
@@ -111,6 +124,7 @@ func label(text string, st forma.Style) *forma.Layout {
 | `forma/font` | Fonts, metrics, outlines, colors, and subsets; also bare CFF and Type 1 programs |
 | `forma/shaping` | Text to glyphs |
 | `forma/segment` | Boundaries of characters and words, and line breaks |
+| `forma/words` | Dictionaries for Thai, Lao, Khmer and Burmese |
 | `forma/bidi` | Bidirectional text |
 | `forma/woff` | Fonts for the web, WOFF and WOFF2, unpacked for `forma/font` |
 | `forma/system` | The fonts of the machine, and which of them has a character |
@@ -122,6 +136,7 @@ func label(text string, st forma.Style) *forma.Layout {
 | What | Compared with |
 | --- | --- |
 | Boundaries, line breaks, bidirectional text | All test files of Unicode 18 |
+| Words in Thai, Lao, Khmer and Burmese | ICU: 12,000 random texts, without a difference |
 | Shaping | HarfBuzz 15 on its own tests, on real texts, and on random texts in every font at hand: the same glyphs, positions, clusters and flags |
 | Bare CFF and Type 1 programs, subsets | FreeType: 658 programs with 228,000 glyphs, 551 subsets; and 3,100 programs out of PDF files |
 | Fonts of the system | fontconfig: style and characters of 382 fonts |
@@ -148,8 +163,7 @@ the font says.
 `make offline` insists on all of them.
 See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-Next: line breaks in Thai, Lao, Khmer and Myanmar, vertical text, and a cache for
-parts of layouts that change.
+Next: vertical text, and a cache for parts of layouts that change.
 
 ## License
 
