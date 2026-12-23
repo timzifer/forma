@@ -146,6 +146,10 @@ type Paragraph struct {
 	// Writing makes the text vertical. See Layout.ToPage for what positions are
 	// then.
 	Writing Writing
+	// FullWidth leaves brackets and full stops of Chinese and Japanese a whole em
+	// wide. Otherwise they lose their empty half next to another one, and at the end
+	// of a line that they do not fit on, if the font says how.
+	FullWidth bool
 }
 
 // A Glyph is a glyph and its place in the layout.
