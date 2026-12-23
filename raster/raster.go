@@ -161,16 +161,18 @@ func (r *Renderer) shape(f *font.Font, g font.GID, bold float32) *stilus.Path {
 	if bold != 0 {
 		r.outline.Embolden(bold * float32(f.UnitsPerEm()))
 	}
-	p := new(stilus.Path)
-	Path(p, &r.outline, 1/float32(f.UnitsPerEm()))
+	p := &stilus.Path{Verbs: make([]stilus.Verb, 0, len(r.outline.Ops)), Points: make([]stilus.Point, 0, len(r.outline.Points))}
+	Append(p, &r.outline)
+	scale := 1 / float32(f.UnitsPerEm())
+	for i := range p.Points {
+		p.Points[i].X *= scale
+		p.Points[i].Y *= scale
+	}
 	return p
 }
 
-// Path puts an outline into a path, scaled by scale. Its y goes upwards, as in
-// the font.
-func Path(dst *stilus.Path, o *font.Outline, scale float32) {
-	dst.Verbs = make([]stilus.Verb, 0, len(o.Ops))
-	dst.Points = make([]stilus.Point, 0, len(o.Points))
+// Append adds an outline to a path. Its y goes upwards, as in the font.
+func Append(dst *stilus.Path, o *font.Outline) {
 	pts := o.Points
 	for _, op := range o.Ops {
 		switch op {
@@ -189,10 +191,6 @@ func Path(dst *stilus.Path, o *font.Outline, scale float32) {
 		case font.Close:
 			dst.Close()
 		}
-	}
-	for i := range dst.Points {
-		dst.Points[i].X *= scale
-		dst.Points[i].Y *= scale
 	}
 }
 

@@ -45,9 +45,29 @@ func TestGlyphPixels(t *testing.T) {
 			}
 		}
 	}
+	// The test font of github.com/googlefonts/color-fonts (Apache 2.0), which
+	// tries everything COLR has.
+	const every = "testdata/fonts/test_glyphs-glyf_colr_1.ttf"
+	data, err := os.ReadFile(every)
+	if err != nil {
+		t.Fatal(err)
+	}
+	face, err := font.Parse(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for r := rune(0xF0100); r < 0xF1500; r++ {
+		if face.Glyph(r) != 0 {
+			cases = append(cases, glyphCase{every, string(r), 80})
+		}
+	}
 	for r := 'A'; r <= 'z'; r++ {
 		cases = append(cases, glyphCase{notoDir + "NotoSans-Regular.ttf", string(r), 96})
 	}
+	glyphPixels(t, cases)
+}
+
+func glyphPixels(t *testing.T, cases []glyphCase) {
 	dir := t.TempDir()
 	in, out := filepath.Join(dir, "in.json"), filepath.Join(dir, "out.png")
 	data, _ := json.Marshal(cases)
