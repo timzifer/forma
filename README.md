@@ -59,7 +59,9 @@ for _, run := range layout.Runs() {
   right, with characters upright or turned as in UAX #50, and short numbers side by
   side.
 
-Unicode 18 is supported throughout. There is no hinting.
+Unicode 18 is supported throughout. The instructions in fonts are not executed; instead
+`raster.Renderer.Fit` puts the heights of small Latin, Greek and Cyrillic letters on whole
+pixels.
 
 ## Thai, Lao, Khmer and Burmese
 
@@ -169,6 +171,7 @@ func label(text string, st forma.Style) *forma.Layout {
 | WOFF and WOFF2 | fontTools and Google's Brotli: 407 files |
 | Layout | Chromium: the place of each character in 3000 random paragraphs, of which 19 differ |
 | Vertical text | Chromium: the place of each character in 2000 random paragraphs, of which fewer than 10 differ, and pictures |
+| Small text with `Fit` | the light hinting of FreeType: 3 to 5 percent of the ink are in other rows, without it 12 |
 | Drawing | Chromium: 1071 glyphs, the worst with a mean difference of 0.73 of 255 |
 
 Exceptions are listed with reasons in [docs/adr](docs/adr) and next to the
