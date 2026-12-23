@@ -1,9 +1,11 @@
 # Everything runs locally. The comparisons need Python with uharfbuzz 0.57.0, or
-# Docker, fontTools with brotli, FreeType, and Node with the Chromium of Playwright 1.63.0; make stage gets what
-# of it is missing. make conformance skips what is not there, make offline does
-# not.
+# Docker, fontTools with brotli, FreeType, and Node with the Chromium of
+# Playwright 1.63.0; make stage gets what of it is missing. make conformance
+# skips what is not there, make offline does not. GPU=hardware compares with a
+# GPU instead of the software adapter of wgpu.
 FUZZTIME ?= 10s
 SEED ?= 1
+GPU ?= software
 UNICODE := conformance/testdata/unicode
 
 .PHONY: check test wasm fuzz bench conformance stage offline oracle generate
@@ -45,7 +47,7 @@ bench:
 	cd conformance && go test . -run '^$$' -bench .
 
 conformance: ## compare with Unicode's tests, HarfBuzz, FreeType and Chromium
-	cd conformance && go vet ./... && go test -count=1 . -seed $(SEED)
+	cd conformance && go vet ./... && FORMA_GPU=$(GPU) go test -count=1 . -seed $(SEED)
 
 stage: ## get what the comparisons need, to run them later without a network
 	cd conformance && go mod download
@@ -59,7 +61,7 @@ stage: ## get what the comparisons need, to run them later without a network
 	cd conformance && go test -count=1 -v -run TestFixtures .
 
 offline: ## conformance without a network; what is missing or of another version fails
-	cd conformance && GOPROXY=off FORMA_STRICT=1 go test -count=1 . -seed $(SEED)
+	cd conformance && GOPROXY=off FORMA_STRICT=1 FORMA_GPU=$(GPU) go test -count=1 . -seed $(SEED)
 
 oracle: ## the container with HarfBuzz, where Python lacks it
 	docker build -t forma-oracle:0.57.0 conformance/oracle

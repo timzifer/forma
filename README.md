@@ -69,7 +69,7 @@ search for the fonts of the system.
 | `forma/segment` | Boundaries of characters and words, and line breaks |
 | `forma/bidi` | Bidirectional text |
 | `forma/woff` | Fonts for the web, WOFF and WOFF2, unpacked for `forma/font` |
-| `forma/raster` | Drawing with stilus, a module of its own |
+| `forma/raster` | Drawing with stilus, on the CPU or a GPU, a module of its own |
 | `forma/fonts`, `forma/fonts/cjk` | Font files to embed, two modules of their own |
 
 ## How it is tested
@@ -102,8 +102,7 @@ the font says.
 `make offline` insists on all of them.
 See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-Next: a cache for parts of layouts that change, glyph atlases for GPUs, and
-fonts of the system.
+Next: a cache for parts of layouts that change, and fonts of the system.
 
 ## License
 
