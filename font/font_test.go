@@ -2,6 +2,9 @@ package font
 
 import (
 	"bytes"
+	"os"
+	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/timzifer/forma/internal/testfonts"
@@ -194,5 +197,30 @@ func BenchmarkParse(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
 		load(b, testfonts.Sans)
+	}
+}
+
+// TestCharacters asks for each character on its own.
+func TestCharacters(t *testing.T) {
+	files, _ := filepath.Glob("../internal/testfonts/data/*.[to]tf")
+	for _, name := range files {
+		b, err := os.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		f := load(t, b)
+		got := slices.Collect(f.Characters())
+		var want []rune
+		for r := range rune(0x110000) {
+			if f.Glyph(r) != 0 {
+				want = append(want, r)
+			}
+		}
+		if !slices.Equal(got, want) || len(got) == 0 {
+			t.Errorf("%s: %d characters, want %d", name, len(got), len(want))
+		}
+		for range f.Characters() {
+			break
+		}
 	}
 }

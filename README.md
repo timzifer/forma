@@ -56,14 +56,29 @@ for _, run := range layout.Runs() {
   [stilus](https://github.com/timzifer/stilus) canvas and keeps glyphs.
 
 Unicode 18 is supported throughout. Vertical text can be shaped but not laid out
-yet. There is no hinting, no dictionary for line breaks in Thai or Khmer, and no
-search for the fonts of the system.
+yet. There is no hinting and no dictionary for line breaks in Thai or Khmer.
+
+## Fonts of the system
+
+Package `system` finds what is installed on Windows, macOS, Linux and Android: by
+family, weight, width and slope, and for the characters that a font lacks.
+
+```go
+fonts := system.New()
+query := system.Query{Families: []string{"Inter", system.SansSerif}, Weight: 500}
+face, ok := fonts.Font(query)
+style := forma.Style{Font: face, Fallback: fonts.Fallback(text, query, face), Size: 16}
+```
+
+Nothing else in forma looks for fonts: a program that brings its own has the same
+layout on every machine.
 
 ## In several goroutines
 
 | | Shared by goroutines | Memory |
 | --- | --- | --- |
 | `font.Font` | yes, it never changes | once for the program |
+| `system.Fonts` | yes | a list of the fonts, and those that were used |
 | `forma.Layout` | yes, to read | its own: nothing in it belongs to the engine |
 | `forma.Engine` | no, one for each goroutine at a time | a cache of up to `CacheBytes`, 4 MB if not set |
 | `raster.Renderer` | no, one for each canvas at a time | caches of up to 4 MB each if not set |
@@ -98,6 +113,7 @@ func label(text string, st forma.Style) *forma.Layout {
 | `forma/segment` | Boundaries of characters and words, and line breaks |
 | `forma/bidi` | Bidirectional text |
 | `forma/woff` | Fonts for the web, WOFF and WOFF2, unpacked for `forma/font` |
+| `forma/system` | The fonts of the machine, and which of them has a character |
 | `forma/raster` | Drawing with stilus, on the CPU or a GPU, a module of its own |
 | `forma/fonts`, `forma/fonts/cjk` | Font files to embed, two modules of their own |
 
@@ -108,6 +124,7 @@ func label(text string, st forma.Style) *forma.Layout {
 | Boundaries, line breaks, bidirectional text | All test files of Unicode 18 |
 | Shaping | HarfBuzz 15 on its own tests, on real texts, and on random texts in every font at hand: the same glyphs, positions, clusters and flags |
 | Bare CFF and Type 1 programs, subsets | FreeType: 658 programs with 228,000 glyphs, 551 subsets; and 3,100 programs out of PDF files |
+| Fonts of the system | fontconfig: style and characters of 382 fonts |
 | WOFF and WOFF2 | fontTools and Google's Brotli: 407 files |
 | Layout | Chromium: the place of each character in 3000 random paragraphs, of which 19 differ |
 | Drawing | Chromium: 1071 glyphs, the worst with a mean difference of 0.73 of 255 |
@@ -131,7 +148,8 @@ the font says.
 `make offline` insists on all of them.
 See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-Next: a cache for parts of layouts that change, and fonts of the system.
+Next: line breaks in Thai, Lao, Khmer and Myanmar, vertical text, and a cache for
+parts of layouts that change.
 
 ## License
 

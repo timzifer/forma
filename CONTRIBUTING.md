@@ -31,6 +31,7 @@ for these versions:
 | fontTools with brotli | 4.69.1 and 1.2.1 | PyPI |
 | FreeType, through freetype-py 2.5.1 | 2.13.2 | PyPI |
 | Tests of HarfBuzz, more fonts | as in `conformance/go.sum` | the module go-text/typesetting-utils |
+| fontconfig | any | `fc-list`, with the fonts of the machine |
 | Noto Sans, Noto Naskh Arabic | any | `/usr/share/fonts/truetype/noto`, package fonts-noto-core |
 
 `make stage` gets them, but for the Noto fonts, and says what is there. It fails if the Chromium of that Playwright does

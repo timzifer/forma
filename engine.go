@@ -284,17 +284,7 @@ func (s *style) choose(c string) *font.Font {
 		}
 	}
 	// Characters that are pictures by themselves want a font with colours.
-	r, n := utf8.DecodeRuneInString(c)
-	p := ucd.Lookup(r)
-	picture := p.Flags&ucd.EmojiPresentation != 0
-	if p.Flags&(ucd.Pictographic|ucd.EmojiPresentation) != 0 || r < 0x80 {
-		if strings.Contains(c, "\uFE0F") {
-			picture = true
-		} else if strings.HasPrefix(c[n:], "\uFE0E") {
-			picture = false
-		}
-	}
-	if picture {
+	if ucd.IsPicture(c) {
 		if s.Font.HasColor() && Covers(s.Font, c) {
 			return s.Font
 		}
@@ -313,7 +303,7 @@ func (s *style) choose(c string) *font.Font {
 		}
 	}
 	// Better the letter alone than nothing.
-	if s.Font.Glyph(r) == 0 {
+	if r, _ := utf8.DecodeRuneInString(c); s.Font.Glyph(r) == 0 {
 		for _, f := range s.Fallback {
 			if f != nil && f.Glyph(r) != 0 {
 				return f
@@ -328,29 +318,7 @@ func (s *style) choose(c string) *font.Font {
 // with it, and the other way round, as may whatever cannot be seen by itself. An
 // Engine chooses the fonts in Style.Fallback by it.
 func Covers(f *font.Font, character string) bool {
-	last := rune(0)
-	for _, r := range character {
-		if f.Glyph(r) == 0 {
-			p := ucd.Lookup(r)
-			if p.Flags&(ucd.Ignorable|ucd.VariationSelector) != 0 || p.Category == ucd.Cc {
-				continue
-			}
-			ok := false
-			if x, composes := ucd.Compose(last, r); last != 0 && composes {
-				ok = f.Glyph(x) != 0
-				r = x
-			}
-			if !ok {
-				a, b, splits := ucd.Decompose(r)
-				ok = splits && f.Glyph(a) != 0 && (b == 0 || f.Glyph(b) != 0)
-			}
-			if !ok {
-				return false
-			}
-		}
-		last = r
-	}
-	return true
+	return ucd.Covered(func(r rune) bool { return f.Glyph(r) != 0 }, character)
 }
 
 // joins reports whether letters of a script are written together, so that they

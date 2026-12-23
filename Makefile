@@ -36,6 +36,7 @@ fuzz:
 	go test ./font -run '^$$' -fuzz FuzzCFF -fuzztime $(FUZZTIME) -fuzzminimizetime 1x
 	go test ./font -run '^$$' -fuzz FuzzType1 -fuzztime $(FUZZTIME) -fuzzminimizetime 1x
 	go test ./font -run '^$$' -fuzz FuzzSubset -fuzztime $(FUZZTIME) -fuzzminimizetime 1x
+	go test ./system -run '^$$' -fuzz FuzzFaces -fuzztime $(FUZZTIME) -fuzzminimizetime 1x
 	go test ./woff -run '^$$' -fuzz FuzzDecode -fuzztime $(FUZZTIME) -fuzzminimizetime 1x
 	go test ./woff -run '^$$' -fuzz FuzzTransform -fuzztime $(FUZZTIME) -fuzzminimizetime 1x
 	go test ./woff -run '^$$' -fuzz FuzzLeftEdges -fuzztime $(FUZZTIME) -fuzzminimizetime 1x
