@@ -36,7 +36,7 @@ func (r *Renderer) decode(f *font.Font, g font.GID, size float32, m stilus.Matri
 	if !ok || b.PPEM <= 0 {
 		return nil
 	}
-	key := shape{f.ID(), g, float32(b.PPEM)}
+	key := shape{f.ID(), g, float32(b.PPEM), 0}
 	out, ok := r.bitmaps.get(key)
 	if !ok {
 		out = read(&b)

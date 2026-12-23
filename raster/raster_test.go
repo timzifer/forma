@@ -219,3 +219,50 @@ func BenchmarkDraw(b *testing.B) {
 		}
 	})
 }
+
+func TestFit(t *testing.T) {
+	sans, arabic := load(t, testfonts.Sans), load(t, testfonts.Arabic)
+	draw := func(r *Renderer, f *font.Font, c rune, m stilus.Matrix) *image.RGBA {
+		cv, img := canvas(60, 60)
+		r.DrawGlyph(cv, f, f.Glyph(c), 13, 0, 0, m, ink1)
+		return img
+	}
+	var plain Renderer
+	fit := Renderer{Fit: true}
+	at := stilus.Translate(20, 30.3)
+	// Rows of an x are full or empty but for its strokes: it begins and ends on a whole pixel.
+	b, _ := bounds(draw(&fit, sans, 'x', at))
+	if b.Max.Y != 30 || b.Dy() != 7 {
+		t.Errorf("x is in %v", b)
+	}
+	row := func(img *image.RGBA, y int) (sum int) {
+		for x := range 60 {
+			sum += int(img.RGBAAt(x, y).A)
+		}
+		return sum
+	}
+	z := draw(&fit, sans, 'z', at)
+	if a, b := row(z, 23), row(draw(&plain, sans, 'z', at), 23); a <= b || row(z, 22) != 0 || row(z, 30) != 0 {
+		t.Errorf("the upper stroke of z has %d, without %d", a, b)
+	}
+	for name, c := range map[string]struct {
+		f *font.Font
+		r rune
+		m stilus.Matrix
+	}{
+		"arabic": {arabic, 'س', at},
+		"turned": {sans, 'x', stilus.Matrix{0, 1, -1, 0, 30, 30}},
+		"large":  {sans, 'x', stilus.Scale(4, 4)},
+	} {
+		if !bytes.Equal(draw(&fit, c.f, c.r, c.m).Pix, draw(&plain, c.f, c.r, c.m).Pix) {
+			t.Errorf("%s: not the same as without", name)
+		}
+	}
+	if n := testing.AllocsPerRun(20, func() {
+		fit.DrawGlyph(sheet, sans, sans.Glyph('x'), 13, 0, 0, at, ink1)
+	}); n != 0 {
+		t.Errorf("%g allocations", n)
+	}
+}
+
+var sheet, _ = canvas(60, 60)

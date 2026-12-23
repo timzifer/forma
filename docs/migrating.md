@@ -33,7 +33,7 @@ d.Draw(img, l, 10, 10, image.Black)
 | `sfnt.Font.LoadGlyph` | `font.Font.Outline` |
 | `Face.Metrics` | `font.Font.Metrics`, in units of the font |
 
-Hinting is not available, so `opentype.FaceOptions.Hinting` has no counterpart.
+`opentype.FaceOptions.Hinting` has a counterpart in `raster.Renderer.Fit` only.
 
 ## github.com/go-text/typesetting
 

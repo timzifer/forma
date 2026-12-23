@@ -25,12 +25,19 @@ type Renderer struct {
 	// ColorBytes is less than zero, glyphs in colour are not kept but drawn each
 	// time, and exactly where they are instead of at a quarter of a pixel.
 	OutlineBytes, MaskBytes, ColorBytes int
+	// Fit makes small Latin, Greek and Cyrillic text sharper: baseline, x-height and the
+	// height of capitals are put on whole pixels, for sizes of up to 40 pixels per em and
+	// text that is not turned. Glyphs become a bit higher or lower by it, and none moves
+	// sideways. It is for displays of low resolution.
+	Fit bool
 
 	masks    stilus.GlyphCache
 	outlines cache[shape, *stilus.Path]
 	pixels   cache[picture, *pixels]
 	bitmaps  cache[shape, *bitmap]
 	bold     map[weight]uint64
+	zones    map[uint64]*zones
+	controls []control
 	ids      uint64
 
 	outline font.Outline
@@ -44,11 +51,13 @@ type shape struct {
 	font uint64
 	gid  font.GID
 	bold float32
+	fit  float32 // pixels per em that it is made for, or zero for all
 }
 
 type weight struct {
 	font uint64
 	bold float32
+	fit  float32
 }
 
 // Page returns the matrix from the coordinates of a layout to those on the page: that of
@@ -123,7 +132,10 @@ func (r *Renderer) DrawGlyph(c *stilus.Canvas, f *font.Font, g font.GID, size, e
 	if f.HasColor() && r.color(c, f, g, size, slant, m, paint) {
 		return
 	}
-	key := shape{f.ID(), g, embolden}
+	key := shape{f.ID(), g, embolden, 0}
+	if r.Fit {
+		key.fit, m = r.fits(f, g, size, m)
+	}
 	path := r.path(f, key)
 	if path == nil {
 		if f.HasBitmaps() {
@@ -141,10 +153,10 @@ func (r *Renderer) DrawGlyph(c *stilus.Canvas, f *font.Font, g font.GID, size, e
 
 // id returns a number for a font and how bold it is made.
 func (r *Renderer) id(k shape) uint64 {
-	if k.bold == 0 {
+	if k.bold == 0 && k.fit == 0 {
 		return k.font << 1
 	}
-	w := weight{k.font, k.bold}
+	w := weight{k.font, k.bold, k.fit}
 	id, ok := r.bold[w]
 	if !ok {
 		if r.bold == nil || len(r.bold) >= 256 {
@@ -161,7 +173,7 @@ func (r *Renderer) id(k shape) uint64 {
 func (r *Renderer) path(f *font.Font, key shape) *stilus.Path {
 	path, ok := r.outlines.get(key)
 	if !ok {
-		path = r.shape(f, key.gid, key.bold)
+		path = r.shape(f, key.gid, key.bold, key.fit)
 		size := 96
 		if path != nil {
 			size += 8*cap(path.Points) + cap(path.Verbs)
@@ -173,9 +185,12 @@ func (r *Renderer) path(f *font.Font, key shape) *stilus.Path {
 
 // shape returns the outline of a glyph for an em of 1, as the cache for masks
 // wants it, or nil if there is none.
-func (r *Renderer) shape(f *font.Font, g font.GID, bold float32) *stilus.Path {
+func (r *Renderer) shape(f *font.Font, g font.GID, bold, fit float32) *stilus.Path {
 	if !f.Outline(&r.outline, g) {
 		return nil
+	}
+	if fit != 0 {
+		r.fit(f, fit)
 	}
 	if bold != 0 {
 		r.outline.Embolden(bold * float32(f.UnitsPerEm()))
@@ -273,7 +288,7 @@ func (r *Renderer) color(c *stilus.Canvas, f *font.Font, g font.GID, size, slant
 
 	qx, qy := math.Floor(gm[4]*4+0.5), math.Floor(gm[5]*4+0.5)
 	x, y := math.Floor(qx/4), math.Floor(qy/4)
-	key := picture{shape: shape{f.ID(), g, 0}, palette: r.Palette, text: text, x: uint8(qx - 4*x), y: uint8(qy - 4*y)}
+	key := picture{shape: shape{font: f.ID(), gid: g}, palette: r.Palette, text: text, x: uint8(qx - 4*x), y: uint8(qy - 4*y)}
 	for i := range key.m {
 		key.m[i] = float32(gm[i])
 	}

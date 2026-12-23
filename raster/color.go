@@ -57,7 +57,7 @@ func (p *painter) matrix(m font.Affine) stilus.Matrix {
 
 // path returns the shape of a glyph for an em of 1, which place goes with.
 func (p *painter) path(g font.GID) *stilus.Path {
-	if path := p.r.path(p.f, shape{p.f.ID(), g, 0}); path != nil {
+	if path := p.r.path(p.f, shape{p.f.ID(), g, 0, 0}); path != nil {
 		return path
 	}
 	return new(stilus.Path)
