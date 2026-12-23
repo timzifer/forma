@@ -2,7 +2,7 @@
 // Prints the version of Chromium.
 //
 // Usage: node browser.js cases.json result.json
-// Cases are {fonts: [{name, path}], cases: [{text, size, width, css, dir}]}.
+// Cases are {fonts: [{name, path}], cases: [{text, size, width, css, dir, lang}]}.
 const fs = require('fs');
 const { chromium } = require('playwright');
 
@@ -22,6 +22,7 @@ const { chromium } = require('playwright');
     return cases.map(c => {
       t.style.cssText = `font-size:${c.size}px;inline-size:${c.width ? c.width + 'px' : 'max-content'};${c.css || ''}`;
       t.dir = c.dir || 'auto';
+      t.lang = c.lang || '';
       t.style.unicodeBidi = 'plaintext';
       t.textContent = c.text;
       const node = t.firstChild, chars = [];

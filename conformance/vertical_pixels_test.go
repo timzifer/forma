@@ -62,7 +62,7 @@ func TestVerticalPixels(t *testing.T) {
 	var e forma.Engine
 	var html strings.Builder
 	for i, s := range samples {
-		st := forma.Style{Font: loaded[0], Fallback: loaded[1:], Size: 32, LineHeight: 1.5, Orientation: s.orientation}
+		st := forma.Style{Font: loaded[0], Fallback: loaded[1:], Size: 32, LineHeight: 1.5, Orientation: s.orientation, Language: "ja"}
 		var spans []forma.Span
 		text := ""
 		for part := range strings.SplitAfterSeq(s.text, ">") {
@@ -77,7 +77,7 @@ func TestVerticalPixels(t *testing.T) {
 		l := e.LayoutSpans(text, st, spans, forma.Paragraph{Width: 200, Writing: s.writing})
 		x, y := i%across*cell+10, i/across*cell+10
 		r.Draw(c, l, stilus.Translate(float64(x), float64(y)), &stilus.Paint{Color: color.RGBA{A: 255}})
-		fmt.Fprintf(&html, `<div style="left:%dpx;top:%dpx;height:200px;font-size:32px;line-height:1.5;text-spacing-trim:space-all;line-break:strict;writing-mode:%s;text-orientation:%s">%s</div>`,
+		fmt.Fprintf(&html, `<div lang=ja style="left:%dpx;top:%dpx;height:200px;font-size:32px;line-height:1.5;text-spacing-trim:space-all;line-break:strict;writing-mode:%s;text-orientation:%s">%s</div>`,
 			x, y, []string{"", "vertical-rl", "vertical-lr"}[s.writing], []string{"mixed", "upright", "sideways"}[s.orientation],
 			strings.NewReplacer("<", `<span style="text-combine-upright:all;line-height:1">`, ">", "</span>").Replace(s.text))
 	}

@@ -24,6 +24,7 @@ type browserCase struct {
 	Width float32 `json:"width"`
 	CSS   string  `json:"css"`
 	Dir   string  `json:"dir"`
+	Lang  string  `json:"lang"`
 
 	style forma.Style
 	p     forma.Paragraph

@@ -49,7 +49,8 @@ func TestVertical(t *testing.T) {
 	for i := range cases {
 		c := &cases[i]
 		c.Size, c.Width = float32(10+r.IntN(30)), float32(80+r.IntN(500))
-		c.style = forma.Style{Font: loaded[0], Fallback: loaded[1:], Size: c.Size}
+		c.style = forma.Style{Font: loaded[0], Fallback: loaded[1:], Size: c.Size, Language: "ja"}
+		c.Lang = "ja" // without it, line-break:strict does nothing in Chromium 153
 		c.p = forma.Paragraph{Width: c.Width, Writing: forma.VerticalRL}
 		c.CSS = "text-spacing-trim:space-all;line-break:strict;writing-mode:vertical-rl;"
 		if r.IntN(3) == 0 {
