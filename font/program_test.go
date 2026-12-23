@@ -124,7 +124,7 @@ func TestType1(t *testing.T) {
 			}
 		})
 	}
-	clear, secret = type1Font("/FontMatrix [0.0005 0 0.0001 0.0005 0 0] def /Encoding 256 array 0 1 255 {1 index exch /.notdef put} for dup 8#101/acute put dup 66 /A put readonly def")
+	clear, secret = type1Font("/FontMatrix [0.0005 0 0.0001 0.0005 0 0] def /Encoding StandardEncoding def /Encoding 256 array 0 1 255 {1 index exch /.notdef put} for dup 8#101/acute put dup 66 /A put readonly def")
 	f, err := ParseType1(slices.Concat(clear, secret))
 	if err != nil {
 		t.Fatal(err)

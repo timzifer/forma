@@ -77,7 +77,7 @@ search for the fonts of the system.
 | --- | --- |
 | Boundaries, line breaks, bidirectional text | All test files of Unicode 18 |
 | Shaping | HarfBuzz 15 on its own tests, on real texts, and on random texts in every font at hand: the same glyphs, positions, clusters and flags |
-| Bare CFF and Type 1 programs, subsets | FreeType: 658 programs with 228,000 glyphs, 551 subsets |
+| Bare CFF and Type 1 programs, subsets | FreeType: 658 programs with 228,000 glyphs, 551 subsets; and 3,100 programs out of PDF files |
 | WOFF and WOFF2 | fontTools and Google's Brotli: 407 files |
 | Layout | Chromium: the place of each character in 3000 random paragraphs, of which 19 differ |
 | Drawing | Chromium: 1071 glyphs, the worst with a mean difference of 0.73 of 255 |

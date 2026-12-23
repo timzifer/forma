@@ -688,13 +688,11 @@ func (s *charstring) run(d be.Data, depth int) {
 			if s.c.two {
 				break
 			}
-			v := s.args(0)
-			if len(v) == 5 { // a width in front, as four are the operands
-				v = v[1:]
+			n := 0 // operands, or four for an accented letter
+			if s.n >= 4 {
+				n = 4
 			}
-			if s.n == 4 {
-				v = s.stack[:4]
-			}
+			v := s.args(n)
 			if len(v) >= 4 && !s.parts {
 				s.accent(v[0], v[1], int(v[2]), int(v[3]))
 			}

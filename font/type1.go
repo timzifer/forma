@@ -229,13 +229,18 @@ func (t *type1) readOpen(b []byte) int {
 			t.weights = append(t.weights, float32(w))
 		}
 	}
-	s := after(b, "/Encoding")
-	if s == nil {
-		return upem
+	// Where there are several, the last one counts.
+	for s := after(b, "/Encoding"); s != nil; s = after(s.b[s.at:], "/Encoding") {
+		t.encoding = s.encoding()
 	}
+	return upem
+}
+
+// encoding reads an encoding, and returns nil for the standard one.
+func (s *scanner) encoding() *[256]string {
 	first := s.next()
 	if string(first) == "StandardEncoding" {
-		return upem
+		return nil
 	}
 	var enc [256]string
 	found := false
@@ -263,10 +268,10 @@ func (t *type1) readOpen(b []byte) int {
 			}
 		}
 	}
-	if found {
-		t.encoding = &enc
+	if !found {
+		return nil
 	}
-	return upem
+	return &enc
 }
 
 // readPrivate reads the subroutines and the glyphs.
