@@ -94,10 +94,11 @@ the font says.
 
 ## Development
 
-`make test` needs only Go. `make check` adds other targets and the comparisons.
+`make test` needs only Go. `make check` adds other targets and the comparisons, and
+`make offline` insists on all of them.
 See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-Next: Cera, a cache for parts of layouts that change, glyph atlases for GPUs, and
+Next: a cache for parts of layouts that change, glyph atlases for GPUs, and
 fonts of the system.
 
 ## License
