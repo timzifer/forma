@@ -3,6 +3,7 @@ package conformance
 import (
 	"flag"
 	"fmt"
+	"hash/fnv"
 	"math/rand/v2"
 	"os"
 	"path/filepath"
@@ -69,7 +70,15 @@ func randomCases(t testing.TB, file string) (cases []shapeCase) {
 	if f == nil {
 		return nil
 	}
-	r := rand.New(rand.NewPCG(*seed, uint64(len(file))))
+	// By what the font is and not where, so that a failure is the same on every
+	// machine.
+	data, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := fnv.New64a()
+	h.Write(data)
+	r := rand.New(rand.NewPCG(*seed, h.Sum64()))
 	by := scriptsOf(characters(f))
 	var names []string
 	for s := range by {
