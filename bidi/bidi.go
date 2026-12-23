@@ -54,6 +54,18 @@ type bracket struct {
 // Base returns the level of the paragraph resolved last.
 func (p *Paragraph) Base() Level { return p.base }
 
+// Strong returns the direction that a character has whatever is around it, or
+// Auto if it has none, such as a digit or a space.
+func Strong(r rune) Direction {
+	switch ucd.Lookup(r).Bidi {
+	case ucd.BidiL:
+		return LTR
+	case ucd.BidiR, ucd.BidiAL:
+		return RTL
+	}
+	return Auto
+}
+
 // Simple reports whether s has nothing that runs from right to left or that
 // changes directions, so that all of it has level 0 unless the paragraph is
 // RTL.

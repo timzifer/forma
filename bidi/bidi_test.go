@@ -77,3 +77,11 @@ func BenchmarkResolve(b *testing.B) {
 		})
 	}
 }
+
+func TestStrong(t *testing.T) {
+	for r, want := range map[rune]Direction{'a': LTR, 'ش': RTL, 'ש': RTL, '1': Auto, '٣': Auto, '(': Auto, -1: Auto, 'क': LTR} {
+		if got := Strong(r); got != want {
+			t.Errorf("%q: %d, want %d", r, got, want)
+		}
+	}
+}
