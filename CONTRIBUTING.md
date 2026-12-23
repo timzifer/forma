@@ -27,13 +27,14 @@ for these versions:
 | --- | --- | --- |
 | Test files of Unicode | 18.0.0 | unicode.org, kept in `conformance/testdata/unicode/18.0.0` |
 | HarfBuzz | 15.0.0 | uharfbuzz 0.57.0 from PyPI, or the container of `make oracle` |
-| Chromium | 159.0.8154.112 | Playwright 1.63.0, as in `conformance/oracle/package-lock.json` |
+| Chromium | 153.0.8010.12 | Playwright 1.63.0, as in `conformance/oracle/package-lock.json` |
 | fontTools with brotli | 4.69.1 and 1.2.1 | PyPI |
 | FreeType, through freetype-py 2.5.1 | 2.13.2 | PyPI |
 | Tests of HarfBuzz, more fonts | as in `conformance/go.sum` | the module go-text/typesetting-utils |
 | Noto Sans, Noto Naskh Arabic | any | `/usr/share/fonts/truetype/noto`, package fonts-noto-core |
 
-`make stage` gets them, but for the Noto fonts, and says what is there. After that `make offline` runs every comparison
+`make stage` gets them, but for the Noto fonts, and says what is there. It fails if the Chromium of that Playwright does
+not start afterwards. The layouts and pixels were compared with 159.0.8154.112 too. After that `make offline` runs every comparison
 without a network, and fails where a reference is missing or has another version.
 
 ## Workflow

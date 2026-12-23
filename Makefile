@@ -54,8 +54,8 @@ stage: ## get what the comparisons need, to run them later without a network
 		pip install uharfbuzz==0.57.0
 	@python3 -c 'import brotli, fontTools, freetype; assert (fontTools.version, brotli.__version__, freetype.version()) == ("4.69.1", "1.2.1", (2, 13, 2))' 2>/dev/null || \
 		pip install fonttools==4.69.1 brotli==1.2.1 freetype-py==2.5.1
-	@cd conformance/oracle && node -e 'if (require("playwright/package.json").version != "1.63.0") throw 0' 2>/dev/null || \
-		{ npm ci && npx playwright install chromium; }
+	@cd conformance/oracle && node version.js check >/dev/null 2>&1 || \
+		{ npm ci && npx playwright install chromium && node version.js check; }
 	cd conformance && go test -count=1 -v -run TestFixtures .
 
 offline: ## conformance without a network; what is missing or of another version fails

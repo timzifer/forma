@@ -17,8 +17,8 @@ import (
 // are reported, and not accepted in a strict run.
 const (
 	unicodeVersion  = "18.0.0"
-	harfbuzzVersion = "15.0.0"         // in uharfbuzz 0.57.0
-	browserVersion  = "159.0.8154.112" // Chromium of Playwright 1.63.0
+	harfbuzzVersion = "15.0.0"        // in uharfbuzz 0.57.0
+	browserVersion  = "153.0.8010.12" // Chromium of Playwright 1.63.0, see oracle/package-lock.json
 )
 
 // strict is set by make offline: whatever is missing or of another version is
