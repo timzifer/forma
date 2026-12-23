@@ -114,8 +114,11 @@ func (p *painter) fill(paint *stilus.Paint) {
 	}
 }
 
-// ink is a premultiplied colour, from 0 to 1.
+// ink is a colour, from 0 to 1.
 type ink [4]float64
+
+// mul multiplies the colour by its alpha.
+func (c ink) mul() ink { return ink{c[0] * c[3], c[1] * c[3], c[2] * c[3], c[3]} }
 
 func (c ink) rgba() color.RGBA {
 	b := func(v float64) uint8 { return uint8(min(max(v, 0), 1)*255 + 0.5) }
@@ -123,16 +126,15 @@ func (c ink) rgba() color.RGBA {
 }
 
 func (p *painter) ink(c font.PaintColor) ink {
-	a := float64(min(max(c.Alpha, 0), 1))
+	v := func(x uint8) float64 { return float64(x) / 255 }
 	if c.Text {
-		return ink{float64(p.text.R) / 255 * a, float64(p.text.G) / 255 * a, float64(p.text.B) / 255 * a, a}
+		return ink{v(p.text.R), v(p.text.G), v(p.text.B), float64(min(max(c.Alpha, 0), 1))}
 	}
-	a = float64(c.A) / 255
-	return ink{float64(c.R) / 255 * a, float64(c.G) / 255 * a, float64(c.B) / 255 * a, a}
+	return ink{v(c.R), v(c.G), v(c.B), v(c.A)}
 }
 
 func (p *painter) Fill(c font.PaintColor) {
-	p.fill(&stilus.Paint{Color: p.ink(c).rgba()})
+	p.fill(&stilus.Paint{Color: p.ink(c).mul().rgba()})
 }
 
 func (p *painter) FillGradient(g *font.Gradient, m font.Affine) {
@@ -273,6 +275,8 @@ func (g *gradient) at(x, y float64) (float64, bool) {
 	return (turn - g.start) / (g.end - g.start), true
 }
 
+// color returns the straight colour at a place. Mixing straight colours is what
+// the browsers do.
 func (g *gradient) color(t float64) ink {
 	lo, hi := g.stops[0].at, g.stops[len(g.stops)-1].at
 	if g.extend != font.Pad {
@@ -306,7 +310,7 @@ func (g *gradient) ShadeSpan(y, x int, dst []uint32) {
 	for i := range dst {
 		dst[i] = 0
 		if t, ok := g.at(g.inv.Apply(float64(x+i)+0.5, float64(y)+0.5)); ok && !math.IsNaN(t) {
-			dst[i] = stilus.PackRGBA(g.color(t).rgba())
+			dst[i] = stilus.PackRGBA(g.color(t).mul().rgba())
 		}
 	}
 }
