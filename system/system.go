@@ -70,7 +70,9 @@ type Query struct {
 // for several goroutines.
 //
 // It does not notice fonts that are installed later; another one does. The fonts
-// it has returned stay in memory.
+// it has returned stay in memory. But for Windows, large files are mapped into it, so a
+// file must not be made shorter while it is in use; installers put a new file in its
+// place, which does no harm.
 type Fonts struct {
 	dirs []string
 
@@ -274,7 +276,7 @@ func (s *Fonts) file(path string) *file {
 	s.mu.Unlock()
 	f.once.Do(func() {
 		var data []byte
-		if data, f.err = os.ReadFile(path); f.err == nil {
+		if data, f.err = readFile(path); f.err == nil {
 			f.fonts, f.err = font.ParseCollection(data)
 		}
 	})
