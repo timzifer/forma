@@ -89,7 +89,11 @@ jobs:
     needs: [test, cross, conformance, fuzz]
     runs-on: ubuntu-latest
     steps:
+      # Only success counts: a job that never got a runner has another result
+      # than failure or cancelled.
       - name: All jobs passed
-        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
-        run: exit 1
-      - run: echo ok
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "results: $RESULTS"
+          test "$RESULTS" = "success success success success"
