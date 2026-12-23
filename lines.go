@@ -121,6 +121,10 @@ func (e *Engine) fill(taken *int, width float64) int {
 	wrap := e.p.Width > 0 && e.p.Wrap != None
 	limit := width + slack(width)
 	x, best, over := 0.0, 0, false
+	if len(e.buf) == 0 {
+		e.pull(taken)
+	}
+	e.begin()
 	for i := 0; ; i++ {
 		if i == len(e.buf) && !e.pull(taken) {
 			return len(e.buf)
@@ -142,17 +146,34 @@ func (e *Engine) fill(taken *int, width float64) int {
 			}
 		}
 		if c.flags&isSpace == 0 && x+c.adv > limit {
+			// A bracket may fit without its empty half.
+			narrow := false
+			if w := e.room(c); w > 0 && x+c.adv-w <= limit {
+				if narrow = true; i+1 == len(e.buf) && !e.pull(taken) || e.mayBreak(&e.buf[i+1]) {
+					best = i + 1
+				}
+			}
 			// A cut can change glyphs, and then the text before it may no longer
 			// fit.
 			for best > 0 {
-				if k := e.cut(taken, best, e.buf[best].start); e.ends(k, width) {
+				at := int32(0)
+				if best < len(e.buf) {
+					at = e.buf[best].start
+				}
+				if k := e.cut(taken, best, at); e.canEnd(k, width) {
 					return k
 				}
 				e.uncut()
-				for best--; best > 0 && !e.mayBreak(&e.buf[best]); best-- {
+				for best = min(best, len(e.buf)) - 1; best > 0 && !e.mayBreak(&e.buf[best]); best-- {
 				}
 			}
 			if e.p.Wrap != WholeWords && !over {
+				if narrow {
+					if k := e.cut(taken, i+1, e.buf[i].end); e.canEnd(k, width) {
+						return k
+					}
+					e.uncut()
+				}
 				return e.split(taken, i, width)
 			}
 			over = true
@@ -161,12 +182,31 @@ func (e *Engine) fill(taken *int, width float64) int {
 	}
 }
 
-// ends reports whether the first k clusters fit on a line that ends there.
-func (e *Engine) ends(k int, width float64) bool {
+// canEnd reports whether the first k clusters fit on a line that ends there.
+func (e *Engine) canEnd(k int, width float64) bool {
 	if c := &e.buf[k-1]; c.flags&isHyphen != 0 {
 		width -= e.hyphenWidth(c)
 	}
-	return e.fits(e.buf[:k], width)
+	if e.fits(e.buf[:k], width) {
+		return true
+	}
+	if len(e.ends) == 0 {
+		return false
+	}
+	for k--; k > 0 && e.buf[k].flags&isSpace != 0; k-- {
+	}
+	c := &e.buf[k]
+	w := e.room(c)
+	if w == 0 {
+		return false
+	}
+	c.adv -= w
+	if !e.fits(e.buf[:k+1], width) {
+		c.adv += w
+		return false
+	}
+	c.flags |= isTrimmed
+	return true
 }
 
 // uncut takes back the last cut.
@@ -207,7 +247,7 @@ func (e *Engine) split(taken *int, k int, width float64) int {
 				return j
 			}
 		}
-		if n := e.cut(taken, j, at); e.ends(n, width) {
+		if n := e.cut(taken, j, at); e.canEnd(n, width) {
 			return n
 		}
 		e.uncut()
@@ -282,6 +322,7 @@ func (e *Engine) cut(taken *int, k int, at int32) int {
 	}
 	e.from, e.old = from, append(e.old[:0], e.buf[from:to]...)
 	e.buf = slices.Replace(e.buf, from, to, e.alt...)
+	e.begin()
 	return from + before
 }
 
@@ -610,6 +651,9 @@ func (e *Engine) run(cs []cluster, q *part, x, baseline float64) float64 {
 			continue
 		}
 		sum, pen := int64(0), x
+		if c.flags&isTrimmed != 0 {
+			pen -= e.front(c)
+		}
 		for k := range gs {
 			sum += int64(gs[k].XAdvance)
 		}

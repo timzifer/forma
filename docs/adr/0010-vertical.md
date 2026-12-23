@@ -31,6 +31,5 @@ stays as it is and is turned as a whole. Pango does the latter.
   - Combined characters are in the middle of the line. In Chromium they are some pixels to the right.
   - Justified lines are stretched only where a line could break, not next to every ideograph.
   - Small kana do not begin a line, as with `line-break: strict`; UAX #14 has it so.
-- Spaces in brackets and punctuation that follow each other are not taken out (`text-spacing-trim` in CSS), in horizontal
-  text neither.
+- For spaces in brackets and punctuation that follow each other, see ADR 0013.
 - Horizontal layouts are as fast as before and the same as before.

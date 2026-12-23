@@ -51,6 +51,10 @@ type Engine struct {
 	parts    []part
 	central  bool          // the baseline is in the middle of the line
 	turns    map[turn]bool // which characters fonts have for vertical text
+	halves   map[halfKey]half
+	marks    bool   // there are characters that can lose their empty half
+	trims    []trim // those that do
+	ends     []trim // those that do at the end of a line
 }
 
 // An item is a piece of a paragraph that is shaped at once.
@@ -88,6 +92,7 @@ const (
 	isUnsafe // the text cannot be cut before it without shaping it again
 	isHyphen // a soft one
 	isExtra  // not from the text
+	isTrimmed
 )
 
 // Layout lays out text in one style.
@@ -181,6 +186,7 @@ func (e *Engine) paragraph(start, stop, end, next int, more bool) int {
 	e.levels = e.bidi.Resolve(e.levels, text, bidi.Direction(e.p.Direction))
 	e.base = e.bidi.Base()
 	next = e.itemize(next)
+	e.trim()
 	for i := range e.items {
 		it := &e.items[i]
 		if it.tab {
@@ -205,7 +211,7 @@ func (e *Engine) itemize(next int) int {
 	script, known := ucd.Common, false
 	vertical := e.p.Writing != Horizontal
 	first := 0 // of the items whose script is not known yet
-	e.open = e.open[:0]
+	e.open, e.marks = e.open[:0], false
 	for i := start; i < stop; {
 		j := i + 1
 		for j < stop && l.breaks[j]&segment.Grapheme == 0 {
@@ -231,6 +237,7 @@ func (e *Engine) itemize(next int) int {
 		it.script = script
 		if r == '(' || r == ')' || r == '[' || r == ']' || r == '{' || r == '}' || r >= 0xAB {
 			it.script = e.bracket(r, script)
+			e.marks = e.marks || halfWidth(r)
 		}
 		it.font = l.styles[st].choose(text[i:j])
 		if vertical && !it.tab {
@@ -425,6 +432,10 @@ func (e *Engine) shape(dst []cluster, i int, start, end int32) []cluster {
 			c.adv = float64(e.cells(c.start, c.end)) * float64(e.p.Cell)
 		} else {
 			c.adv += letter
+		}
+		if t := find(e.trims, c.start); t != nil && c.start < c.end {
+			c.adv -= t.by
+			c.flags |= isTrimmed
 		}
 	}
 	return dst

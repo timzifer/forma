@@ -125,6 +125,9 @@ func (e *Engine) place(it *item, st *style, r *Run, c *cluster, x, baseline floa
 	} else if r.Level&1 != 0 {
 		x += c.adv - float64(float64(sum)*scale) // added space comes after the character
 	}
+	if c.flags&isTrimmed != 0 {
+		x -= e.front(c)
+	}
 	units := int64(0)
 	for k := range gs {
 		g := &gs[k]

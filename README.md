@@ -58,6 +58,8 @@ for _, run := range layout.Runs() {
 - **Vertical text.** Lines from top to bottom, from right to left or from left to
   right, with characters upright or turned as in UAX #50, and short numbers side by
   side.
+- **Chinese and Japanese punctuation.** Brackets and full stops lose their empty half
+  next to each other, and brackets at the end of a line that is full.
 
 Unicode 18 is supported throughout. There is no hinting.
 
@@ -168,6 +170,7 @@ func label(text string, st forma.Style) *forma.Layout {
 | Fonts of the system | fontconfig: style and characters of 382 fonts |
 | WOFF and WOFF2 | fontTools and Google's Brotli: 407 files |
 | Layout | Chromium: the place of each character in 3000 random paragraphs, of which 19 differ |
+| Chinese and Japanese punctuation | Chromium: the place of each character in 3000 random paragraphs, of which fewer than 10 differ |
 | Vertical text | Chromium: the place of each character in 2000 random paragraphs, of which fewer than 10 differ, and pictures |
 | Drawing | Chromium: 1071 glyphs, the worst with a mean difference of 0.73 of 255 |
 
