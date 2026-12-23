@@ -375,12 +375,12 @@ func (s *charstring) closePath() {
 	}
 }
 
+// move only notes the place: a contour begins with its first line, and one
+// without lines is none.
 func (s *charstring) move(dx, dy float32) {
 	s.closePath()
 	s.x += dx
 	s.y += dy
-	s.o.moveTo(s.x, s.y)
-	s.open = true
 }
 
 func (s *charstring) begin() {

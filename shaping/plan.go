@@ -110,8 +110,7 @@ type plan struct {
 	gpos, kern, fallbackKern, morx, kerx bool
 	arabic                               *arabicPlan
 	indic                                *indicPlan
-	khmer                                *khmerPlan
-	masks                                [4]uint32 // of the shaper of the script
+	masks                                [8]uint32 // of the shaper of the script
 }
 
 type planKey struct {
@@ -168,7 +167,7 @@ func (f *layoutFont) newPlan(k *planKey) *plan {
 		b.lang[i] = language(s, languages)
 	}
 	horizontal := k.direction < TTB
-	p.morx = f.aat.morx && (horizontal || len(f.gsub.lookups) == 0)
+	p.morx = f.aat.morx && (horizontal || len(f.gsub.d) == 0)
 	p.model = modelFor(k.script, horizontal, p.script[0])
 	if p.morx && p.model != &defaultModel {
 		p.model = &dumbModel
@@ -188,8 +187,8 @@ func (f *layoutFont) newPlan(k *planKey) *plan {
 		p.kernMask, hasKern = i.mask, i.index[1] != none
 	}
 	p.fallbackClasses = f.classes == nil
-	gpos := len(f.gpos.lookups) > 0 && (p.model.gpos == 0 || p.model.gpos == p.script[1])
-	gsub := !p.morx && len(f.gsub.lookups) > 0
+	gpos := len(f.gpos.d) > 0 && (p.model.gpos == 0 || p.model.gpos == p.script[1])
+	gsub := !p.morx && len(f.gsub.d) > 0
 	if f.aat.kerx && !(gsub && gpos) {
 		p.kerx = true
 	} else {

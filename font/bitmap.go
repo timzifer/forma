@@ -42,7 +42,7 @@ type bitmaps struct {
 	data    be.Data // CBDT or EBDT
 	sbix    be.Data
 	strikes []be.Data
-	ppems   []int
+	gray    bool // the pictures of sizes have no colours
 }
 
 type strike struct {
@@ -57,7 +57,7 @@ const maxStrikes = 256
 func (b *bitmaps) init(p *program) {
 	loc := p.Table("CBLC")
 	b.data = p.Table("CBDT")
-	if loc == nil || b.data == nil {
+	if b.gray = loc == nil || b.data == nil; b.gray {
 		loc, b.data = p.Table("EBLC"), p.Table("EBDT")
 	}
 	if b.data != nil {
@@ -106,6 +106,25 @@ func (f *Font) Bitmap(g GID, ppem int) (Bitmap, bool) {
 		}
 	}
 	return best, found
+}
+
+// extents returns the rectangle around the largest picture in colour.
+func (f *Font) pictureExtents(g GID) (Rect, bool) {
+	b := &f.bitmaps
+	if len(b.strikes) == 0 && (len(b.sizes) == 0 || b.gray) {
+		return Rect{}, false
+	}
+	m, ok := f.Bitmap(g, 1<<30)
+	if !ok || m.PPEM == 0 || m.Width == 0 {
+		return Rect{}, false
+	}
+	k := float32(f.upem) / float32(m.PPEM)
+	top := m.Top
+	if m.Bottom {
+		top += m.Height
+	}
+	x, y := whole(float32(m.Left)*k), whole(float32(top)*k)
+	return Rect{x, y - whole(float32(m.Height)*k), x + whole(float32(m.Width)*k), y}, true
 }
 
 func (f *Font) sbixPicture(d be.Data, g GID, depth int) (Bitmap, bool) {

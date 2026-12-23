@@ -1,0 +1,47 @@
+# Syllables of Myanmar, after HarfBuzz: first the categories of characters,
+# then expressions over them, then the kinds of syllables. The longest match
+# wins, and of those the first.
+
+C = 1
+IV = 2
+DB = 3
+H = 4
+ZWNJ = 5
+ZWJ = 6
+SM = 8
+GB = 10
+DOTTEDCIRCLE = 11
+A = 9
+Ra = 15
+CS = 18
+SMPst = 57
+VAbv = 20
+VBlw = 21
+VPre = 22
+VPst = 23
+As = 32
+MH = 35
+MR = 36
+MW = 37
+MY = 38
+PT = 39
+VS = 40
+ML = 41
+j = ZWJ|ZWNJ
+k = (Ra As H)
+sm = SM | SMPst
+c = C|Ra
+medial_group = MY? As? MR? ((MW MH? ML? | MH ML? | ML) As?)?
+main_vowel_group = (VPre.VS?)* VAbv* VBlw* A* (DB As?)?
+post_vowel_group = VPst MH? ML? As* VAbv* A* (DB As?)?
+tone_group = sm | PT A* DB? As?
+complex_syllable_tail = As* medial_group main_vowel_group post_vowel_group* tone_group* j?
+syllable_tail = (H (c|IV).VS?)* (H | complex_syllable_tail)
+consonant_syllable = (k|CS)? (c|IV|GB|DOTTEDCIRCLE).VS? syllable_tail
+broken_cluster = k? VS? syllable_tail
+other = any
+
+ConsonantSyllable: consonant_syllable
+NonMyanmarCluster: j | SMPst
+BrokenCluster: broken_cluster
+NonMyanmarCluster: other

@@ -608,7 +608,8 @@ func (c *applier) alternate(d be.Data) bool {
 	v := (c.b.info[c.b.idx].mask & c.mask) / (c.mask & -c.mask)
 	if v == maxValue && c.random {
 		c.b.unsafeOut(0, len(c.b.info))
-		c.rand = uint32(uint64(c.rand) * 48271 % 2147483647)
+		// HarfBuzz lets this overflow, and so the choice is the same.
+		c.rand = c.rand * 48271 % 2147483647
 		v = c.rand%n + 1
 	}
 	if v == 0 || v > n {

@@ -42,27 +42,28 @@ type program struct {
 	tables []table
 	whole  bool // data is this font alone
 
-	upem    int
-	glyphs  int
-	cmap    cmap
-	hmtx    be.Data
-	hlong   int
-	vmtx    be.Data
-	vlong   int
-	loca    be.Data
-	long    bool // offsets of loca
-	glyf    be.Data
-	gvar    gvar
-	cff     *cffFont
-	vorg    be.Data
-	hvar    deltaMap
-	vvar    deltaMap
-	mvarT   be.Data
-	mvarS   store
-	axes    []Axis
-	named   []NamedInstance
-	color   color
-	bitmaps bitmaps
+	upem       int
+	glyphs     int
+	cmap       cmap
+	hmtx       be.Data
+	hlong      int
+	vmtx       be.Data
+	vlong      int
+	loca       be.Data
+	long       bool // offsets of loca
+	glyf       be.Data
+	gvar       gvar
+	cff        *cffFont
+	vorg       be.Data
+	hvar       deltaMap
+	vvar       deltaMap
+	vvarOrigin be.Data
+	mvarT      be.Data
+	mvarS      store
+	axes       []Axis
+	named      []NamedInstance
+	color      color
+	bitmaps    bitmaps
 }
 
 type table struct {
@@ -183,6 +184,7 @@ func parse(data []byte, off int, whole bool) (*Font, error) {
 	if len(p.axes) > 0 {
 		p.hvar.init(p.Table("HVAR"), 4)
 		p.vvar.init(p.Table("VVAR"), 4)
+		p.vvarOrigin = p.Table("VVAR").At32(20)
 		p.gvar.init(p.Table("gvar"), len(p.axes), p.glyphs)
 		p.mvarT = p.Table("MVAR")
 		p.mvarS = readStore(p.mvarT.At16(10))
@@ -328,17 +330,20 @@ func (f *Font) VOrigin(o *Outline, g GID) (x, y int) {
 		if f.vorg.U16(8+4*lo) == int(g) && lo < f.vorg.Count(6, 8, 4) {
 			y = f.vorg.I16(10 + 4*lo)
 		}
+		if f.coords != nil && f.vvar.ok && f.vvarOrigin != nil {
+			outer, inner := MapDelta(f.vvarOrigin, int(g))
+			y += round(f.vvar.store.delta(outer, inner, f.vadv))
+		}
 		return x, y
 	}
+	if f.vlong > 0 && len(f.loca) > 0 && f.cff == nil {
+		o.phantomOnly = true
+		f.glyphPoints(o, g)
+		return x, round(o.phantom[2].Y)
+	}
 	if b, ok := f.Extents(o, g); ok {
-		if f.vlong > 0 {
-			return x, int(math.Floor(float64(b.Y1))) + bearing(f.vmtx, f.vlong, g)
-		}
-		if !b.Empty() {
-			adv := int(f.metrics.Ascent - f.metrics.Descent)
-			h := int(b.Y1 - b.Y0)
-			return x, int(b.Y1) + (adv-h)>>1
-		}
+		adv := int(f.metrics.Ascent - f.metrics.Descent)
+		return x, int(b.Y1) + (adv-int(b.Y1-b.Y0))>>1
 	}
 	return x, int(f.metrics.Ascent)
 }

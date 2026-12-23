@@ -48,7 +48,7 @@ func modelFor(script uint32, horizontal bool, found uint32) *model {
 	general := found == tag("DFLT") || found == tag("latn") || found == 0
 	switch s {
 	case "Arab", "Syrc":
-		if horizontal && (s == "Arab" || found != tag("DFLT") && found != 0) {
+		if horizontal && (s == "Arab" || found != tag("DFLT")) {
 			return &arabicModel
 		}
 	case "Thai", "Laoo":

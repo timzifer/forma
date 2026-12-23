@@ -87,7 +87,7 @@ var hangulModel = model{
 	// The feature calt is not for jamos, but is for the rest.
 	override: func(b *builder) { b.add("calt", 0, 1) },
 	create: func(_ *layoutFont, p *plan) {
-		p.masks = [4]uint32{p.one("calt"), p.one("ljmo"), p.one("vjmo"), p.one("tjmo")}
+		p.masks = [8]uint32{p.one("calt"), p.one("ljmo"), p.one("vjmo"), p.one("tjmo")}
 	},
 	preprocess: (*Shaper).composeHangul,
 	masks: func(s *Shaper) {

@@ -1,8 +1,6 @@
 package shaping
 
 import (
-	"math"
-
 	"github.com/timzifer/forma/font"
 	"github.com/timzifer/forma/internal/ucd"
 )
@@ -159,8 +157,8 @@ func (s *Shaper) extents(g font.GID) (box, bool) {
 	if !ok {
 		return box{}, false
 	}
-	x, y := int32(math.Floor(float64(r.X0))), int32(math.Ceil(float64(r.Y1)))
-	return box{x, y, int32(math.Ceil(float64(r.X1))) - x, int32(math.Floor(float64(r.Y0))) - y}, true
+	x, y := int32(r.X0), int32(r.Y1)
+	return box{x, y, int32(r.X1) - x, int32(r.Y0) - y}, true
 }
 
 // placeMarks puts marks over and under the letters, for fonts that do not say
@@ -168,7 +166,7 @@ func (s *Shaper) extents(g font.GID) (box, bool) {
 func (s *Shaper) placeMarks(adjust bool) {
 	b := &s.b
 	in := b.info
-	if b.has&hasContinuations == 0 {
+	if b.has&(hasContinuations|hasIgnorables) == 0 {
 		return
 	}
 	for i := 0; i < len(in); i++ {

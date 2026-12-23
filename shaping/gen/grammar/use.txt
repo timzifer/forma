@@ -1,0 +1,84 @@
+# Syllables of the Universal Shaping Engine, after HarfBuzz: first the categories of characters,
+# then expressions over them, then the kinds of syllables. The longest match
+# wins, and of those the first.
+
+O = 0
+B = 1
+N = 4
+GB = 5
+CGJ = 6
+SUB = 11
+H = 12
+HN = 13
+ZWNJ = 14
+WJ = 16
+R = 18
+CS = 43
+IS = 44
+Sk = 48
+G = 49
+J = 50
+SB = 51
+SE = 52
+HVM = 53
+HM = 54
+HR = 55
+RK = 56
+FAbv = 24
+FBlw = 25
+FPst = 26
+MAbv = 27
+MBlw = 28
+MPst = 29
+MPre = 30
+CMAbv = 31
+CMBlw = 32
+VAbv = 33
+VBlw = 34
+VPst = 35
+VPre = 22
+VMAbv = 37
+VMBlw = 38
+VMPst = 39
+VMPre = 23
+SMAbv = 41
+SMBlw = 42
+FMAbv = 45
+FMBlw = 46
+FMPst = 47
+h = H | HVM | IS | Sk
+consonant_modifiers = CMAbv* CMBlw* ((h B | SUB) CMAbv* CMBlw*)*
+medial_consonants = MPre? MAbv? MBlw? MPst?
+dependent_vowels = VPre* VAbv* VBlw* VPst* | H
+vowel_modifiers = HVM? VMPre* VMAbv* VMBlw* VMPst*
+final_consonants = FAbv* FBlw* FPst*
+final_modifiers = FMAbv* FMBlw* | FMPst?
+complex_syllable_start = (R | CS)? (B | GB)
+complex_syllable_middle = consonant_modifiers medial_consonants dependent_vowels vowel_modifiers (Sk B)*
+complex_syllable_tail = complex_syllable_middle final_consonants final_modifiers
+number_joiner_terminated_cluster_tail = (HN N)* HN
+numeral_cluster_tail = (HN N)+
+symbol_cluster_tail = SMAbv+ SMBlw* | SMBlw+
+virama_terminated_cluster_tail = consonant_modifiers (IS | RK)
+virama_terminated_cluster = complex_syllable_start virama_terminated_cluster_tail
+sakot_terminated_cluster_tail = complex_syllable_middle Sk
+sakot_terminated_cluster = complex_syllable_start sakot_terminated_cluster_tail
+standard_cluster = complex_syllable_start complex_syllable_tail
+tail = complex_syllable_tail | sakot_terminated_cluster_tail | symbol_cluster_tail | virama_terminated_cluster_tail
+broken_cluster = R? (tail | number_joiner_terminated_cluster_tail | numeral_cluster_tail)
+number_joiner_terminated_cluster = N number_joiner_terminated_cluster_tail
+numeral_cluster = N numeral_cluster_tail?
+symbol_cluster = (O | GB | SB) tail?
+hieroglyph_cluster = SB* G HR? HM? SE* (J SB* (G HR? HM? SE*)?)*
+other = any
+
+ViramaTerminatedCluster: virama_terminated_cluster ZWNJ?
+SakotTerminatedCluster: sakot_terminated_cluster ZWNJ?
+StandardCluster: standard_cluster ZWNJ?
+NumberJoinerTerminatedCluster: number_joiner_terminated_cluster ZWNJ?
+NumeralCluster: numeral_cluster ZWNJ?
+SymbolCluster: symbol_cluster ZWNJ?
+HieroglyphCluster: hieroglyph_cluster ZWNJ?
+NonCluster: FMPst
+BrokenCluster: broken_cluster ZWNJ?
+NonCluster: other

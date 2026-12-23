@@ -288,14 +288,7 @@ func (s *Shaper) drive(m *aatMachine, flags uint32) {
 	if m.classes == 0 {
 		return
 	}
-	some := false
-	for i := range b.info {
-		if _, ok := m.classOf(b.info[i].gid); ok {
-			some = true
-			break
-		}
-	}
-	if !some {
+	if !w.starts(m, b.info) {
 		return
 	}
 	w.mark, w.marked, w.end, w.n, w.depth = 0, false, 0, 0, 0
@@ -375,6 +368,18 @@ func (s *Shaper) drive(m *aatMachine, flags uint32) {
 	} else {
 		b.swap()
 	}
+}
+
+// starts reports whether a glyph makes the machine leave its first state.
+func (w *aatWork) starts(m *aatMachine, in []info) bool {
+	for i := range in {
+		if c, ok := m.classOf(in[i].gid); ok || c == classDeleted {
+			if e := m.entry(0, c); e.next != 0 || e.flags&0x8000 != 0 || w.acts(e) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func (w *aatWork) rangeOf(c int32, r int) int {

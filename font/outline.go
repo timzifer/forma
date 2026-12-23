@@ -114,11 +114,17 @@ func (f *Font) Outline(o *Outline, g GID) bool {
 	return true
 }
 
-// Extents returns the rectangle around a glyph. o is memory to work with.
+// Extents returns the rectangle around the points of a glyph, in whole units.
+// It is what the font says or, where that is nothing, around Outline.Bounds; for
+// a picture in colour it is around that. o is
+// memory to work with.
 func (f *Font) Extents(o *Outline, g GID) (Rect, bool) {
+	if r, ok := f.pictureExtents(g); ok {
+		return r, true
+	}
 	if f.cff == nil && f.coords == nil {
 		d := f.glyph(g)
-		if len(f.glyf) == 0 {
+		if len(f.loca) == 0 {
 			return Rect{}, false
 		}
 		if len(d) < 10 {
@@ -133,70 +139,11 @@ func (f *Font) Extents(o *Outline, g GID) (Rect, bool) {
 		return r, true
 	}
 	ok := f.Outline(o, g)
-	return o.exact(), ok
+	r := o.Bounds()
+	return Rect{whole(r.X0), whole(r.Y0), whole(r.X1), whole(r.Y1)}, ok
 }
 
-// exact returns the rectangle around the curves themselves.
-func (o *Outline) exact() Rect {
-	first := true
-	var r Rect
-	add := func(x, y float32) {
-		if first {
-			r, first = Rect{x, y, x, y}, false
-			return
-		}
-		r.X0, r.Y0, r.X1, r.Y1 = min(r.X0, x), min(r.Y0, y), max(r.X1, x), max(r.Y1, y)
-	}
-	var last Point
-	i := 0
-	for _, op := range o.Ops {
-		p := o.Points[i:]
-		switch op {
-		case MoveTo, LineTo:
-			i++
-			last = p[0]
-		case QuadTo:
-			i += 2
-			at := func(a, b, c float32) float32 {
-				if d := a - 2*b + c; d != 0 {
-					if t := (a - b) / d; t > 0 && t < 1 {
-						return a + float32(2*t*(b-a)) + float32(t*t*d)
-					}
-				}
-				return a
-			}
-			add(at(last.X, p[0].X, p[1].X), at(last.Y, p[0].Y, p[1].Y))
-			last = p[1]
-		case CubicTo:
-			i += 3
-			for _, s := range [2]float64{-1, 1} {
-				at := func(a, b, c, d float32) float32 {
-					A, B, C, D := float64(a), float64(b), float64(c), float64(d)
-					q2, q1, q0 := D-3*C+3*B-A, 2*(A-2*B+C), B-A
-					t := -1.0
-					if math.Abs(q2) < 1e-9 {
-						if q1 != 0 {
-							t = -q0 / q1
-						}
-					} else if disc := q1*q1 - 4*q2*q0; disc >= 0 {
-						t = (-q1 + s*math.Sqrt(disc)) / (2 * q2)
-					}
-					if t > 0 && t < 1 {
-						u := 1 - t
-						return float32(u*u*u*A + 3*u*u*t*B + 3*u*t*t*C + t*t*t*D)
-					}
-					return a
-				}
-				add(at(last.X, p[0].X, p[1].X, p[2].X), at(last.Y, p[0].Y, p[1].Y, p[2].Y))
-			}
-			last = p[2]
-		default:
-			continue
-		}
-		add(last.X, last.Y)
-	}
-	return r
-}
+func whole(v float32) float32 { return float32(round(v)) }
 
 // glyph returns the data of a glyph in glyf.
 func (f *Font) glyph(g GID) be.Data {

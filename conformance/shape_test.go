@@ -106,6 +106,20 @@ func show(gs [][7]int) string {
 	return b.String()
 }
 
+// Where we differ on purpose or do not follow.
+var suiteExceptions = map[string]string{
+	"cmap4.tests:1":    "glyphs beyond the number of glyphs",
+	"cmap4.tests:3":    "glyphs beyond the number of glyphs",
+	"cmap4.tests:4":    "glyphs beyond the number of glyphs",
+	"cmap4.tests:6":    "glyphs beyond the number of glyphs",
+	"harfbust.tests:4": "a font that shapes itself with WebAssembly",
+}
+
+// Fonts for which random texts have no answer.
+var randomExceptions = map[string]string{
+	"TestMORXTwentyfour.ttf": "a machine that never ends; where it is stopped is up to the limits",
+}
+
 type tally struct {
 	glyphs, places, flags, all int
 	by                         map[string]int
@@ -155,7 +169,9 @@ func compare(t *testing.T, cases []shapeCase, n *tally) {
 				} else if [4]int(a[2:6]) != [4]int(b[2:6]) {
 					what = "places"
 				}
-				flags = flags || a[6] != b[6]
+				// HarfBuzz forgets the flag after insertions of morx, where it
+				// compares places in the output with places in the input.
+				flags = flags || a[6] != b[6] && (b[6] != 0 || f.Table("morx") == nil)
 			}
 			switch {
 			case what == "glyphs":
@@ -304,7 +320,9 @@ func TestSuite(t *testing.T) {
 				c.end = c.start + len(c.text)
 				c.text = before + c.text + after
 			}
-			cases = append(cases, c)
+			if suiteExceptions[c.name] == "" {
+				cases = append(cases, c)
+			}
 		}
 		r.Close()
 		compare(t, cases, &n)
