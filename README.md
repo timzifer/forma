@@ -37,7 +37,7 @@ for _, run := range layout.Runs() {
 }
 ```
 
-> Forma has no release yet, and its API can change.
+> Until version 1 the API can change.
 
 ## What it does
 

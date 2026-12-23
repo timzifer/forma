@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/timzifer/forma/internal/testfonts"
 	"github.com/timzifer/forma/shaping"
@@ -203,24 +202,20 @@ func TestWindow(t *testing.T) {
 	}
 }
 
-// TestLongWord fails if breaking a word takes more than in proportion to it.
+// TestLongWord counts the glyphs that are made to break a word, which must be
+// in proportion to its length.
 func TestLongWord(t *testing.T) {
 	st := style16(t)
 	for _, width := range []float32{5, 40, 300} {
-		took := func(n int) time.Duration {
-			text, best := strings.Repeat("ب", n), time.Hour
-			for range 3 {
-				e := Engine{CacheBytes: -1}
-				start := time.Now()
-				e.Layout(text, st, Paragraph{Width: width})
-				best = min(best, time.Since(start))
-			}
-			return best
+		made := func(n int) int {
+			e := Engine{CacheBytes: -1} // so that all of them are in the arena
+			e.Layout(strings.Repeat("ب", n), st, Paragraph{Width: width})
+			return len(e.arena)
 		}
-		a, b := took(1000), took(16000)
-		t.Logf("width %g: %v and %v", width, a, b)
-		if b > 60*a+20*time.Millisecond {
-			t.Errorf("width %g: 1000 letters take %v, 16000 take %v", width, a, b)
+		a, b := made(500), made(4000)
+		t.Logf("width %g: %d and %d glyphs", width, a, b)
+		if a < 500 || b > 9*a {
+			t.Errorf("width %g: 500 letters take %d glyphs, 4000 take %d", width, a, b)
 		}
 	}
 }
