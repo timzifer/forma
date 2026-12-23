@@ -4,6 +4,10 @@
 // All positions are in pixels, or in whatever unit Style.Size is in. They start
 // at the upper left corner of the layout, and y grows downwards. Offsets in the
 // text are in bytes.
+//
+// Vertical text is laid out like horizontal text, and is then turned to the right by
+// a quarter as a whole: x goes along the line in any case, and Width is how long
+// lines are. Layout.ToPage and Layout.FromPage convert positions.
 package forma
 
 import (
@@ -36,7 +40,27 @@ type Style struct {
 	// much to thicken outlines, in ems, and how far to lean them, as the tangent
 	// of the angle. Nothing in the layout depends on them; the runs pass them on.
 	Embolden, Slant float32
+
+	// Orientation says how characters stand in vertical text.
+	Orientation Orientation
+	// Combine puts the text of a span side by side into the place of one
+	// character of vertical text, as is done with short numbers. What is too wide
+	// for it is made narrower.
+	Combine bool
 }
+
+// Orientation says how characters stand in vertical text.
+type Orientation uint8
+
+const (
+	// Mixed has the characters of Chinese, Japanese and Korean upright, and others
+	// turned to the right.
+	Mixed Orientation = iota
+	// Upright has all characters upright, one below the other.
+	Upright
+	// Sideways has all characters turned to the right.
+	Sideways
+)
 
 // A Span gives a part of the text another style than the rest.
 type Span struct {
@@ -63,6 +87,20 @@ const (
 	Auto Direction = iota // that of the first letter
 	LTR                   // left to right
 	RTL                   // right to left
+)
+
+// Writing says how lines go over the page.
+type Writing uint8
+
+const (
+	// Horizontal lines go to the right, each below the one before.
+	Horizontal Writing = iota
+	// VerticalRL has lines from top to bottom, each to the left of the one before,
+	// as in Chinese and Japanese.
+	VerticalRL
+	// VerticalLR has lines from top to bottom, each to the right of the one before,
+	// as in Mongolian.
+	VerticalLR
 )
 
 // Wrap says where lines that are too long are broken.
@@ -105,6 +143,9 @@ type Paragraph struct {
 	// Cell puts every character into a cell of this width, or into two if it is
 	// a wide one, as terminals do.
 	Cell float32
+	// Writing makes the text vertical. See Layout.ToPage for what positions are
+	// then.
+	Writing Writing
 }
 
 // A Glyph is a glyph and its place in the layout.
@@ -131,6 +172,13 @@ type Run struct {
 	// X is the left edge, and Baseline where the glyphs stand.
 	X, Baseline, Width float32
 	Embolden, Slant    float32
+	// Upright is set for characters of vertical text that stand upright: their
+	// glyphs are turned to the left by a quarter, around the origin, before all of
+	// the layout is turned to the right. Baseline is then in the middle of them.
+	Upright bool
+	// Squeeze is the part of their width that glyphs lose, zero for none. It is
+	// not zero only for text with Style.Combine.
+	Squeeze float32
 	// Glyphs are in order from left to right.
 	Glyphs []Glyph
 }
@@ -146,7 +194,8 @@ type Line struct {
 	// X is the left edge of what can be seen, and Width goes to its right edge.
 	// Spaces at the end are not counted.
 	X, Width float32
-	// Baseline is where the glyphs stand. The line goes from Baseline-Ascent to
+	// Baseline is where the glyphs stand, or, in vertical text, the middle of them,
+	// unless the style of the text is Sideways. The line goes from Baseline-Ascent to
 	// Baseline+Descent.
 	Baseline, Ascent, Descent float32
 	// RTL is set if the paragraph goes from right to left.

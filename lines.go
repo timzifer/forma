@@ -323,8 +323,14 @@ func (e *Engine) equal(a, b *cluster) bool {
 func (e *Engine) extra(s string, like *cluster, level bidi.Level) (cluster, float64) {
 	it := e.items[e.pieces[like.piece].item]
 	st := &e.l.styles[it.style]
-	it.level, it.tab = level, false
+	it.level, it.tab, it.stance = level, false, lying
 	it.font = st.choose(s)
+	if e.p.Writing != Horizontal {
+		r, _ := utf8.DecodeRuneInString(s)
+		if it.stance = e.stand(st, it.font, r); it.stance == combined {
+			it.stance = upright
+		}
+	}
 	if it.font == nil {
 		return cluster{}, 0
 	}
@@ -337,7 +343,7 @@ func (e *Engine) extra(s string, like *cluster, level bidi.Level) (cluster, floa
 	e.pieces = append(e.pieces, piece{int32(len(e.items) - 1), 0, gs})
 	sum := int64(0)
 	for i := range gs {
-		sum += int64(gs[i].XAdvance)
+		sum += it.advance(&gs[i])
 	}
 	c := cluster{piece: int32(len(e.pieces) - 1), g1: int32(len(gs)), flags: isExtra, adv: float64(sum) * it.scale}
 	if e.p.Cell > 0 {
@@ -459,7 +465,7 @@ func (e *Engine) line(cs []cluster, start int32, next int, first, last bool) {
 	}
 
 	// The height is that of the tallest style, but not less than of the first.
-	ln.Ascent, ln.Descent = l.styles[0].height(l.styles[0].Font)
+	ln.Ascent, ln.Descent = e.height(&l.styles[0], l.styles[0].Font)
 	e.parts = e.parts[:0]
 	for i := 0; i < n; {
 		item := e.pieces[cs[i].piece].item
@@ -488,7 +494,7 @@ func (e *Engine) line(cs []cluster, start int32, next int, first, last bool) {
 			}
 		}
 		e.parts = append(e.parts, part{int32(i), int32(j), level})
-		a, d := l.styles[it.style].height(it.font)
+		a, d := e.height(&l.styles[it.style], it.font)
 		ln.Ascent, ln.Descent = max(ln.Ascent, a), max(ln.Descent, d)
 		i = j
 	}
@@ -577,8 +583,16 @@ func (e *Engine) run(cs []cluster, q *part, x, baseline float64) float64 {
 	l := e.l
 	it := &e.items[e.pieces[cs[q.from].piece].item]
 	st := &l.styles[it.style]
+	baseline -= float64(st.Shift)
+	if e.central != (it.stance != lying) {
+		if e.central {
+			baseline += st.middle()
+		} else {
+			baseline -= st.middle()
+		}
+	}
 	r := Run{Font: it.font, Size: st.Size, Span: st.span, Start: int(cs[q.from].start), End: int(cs[q.to-1].end), Level: q.level,
-		X: float32(x), Baseline: float32(baseline - float64(st.Shift)), Embolden: st.Embolden, Slant: st.Slant}
+		X: float32(x), Baseline: float32(baseline), Embolden: st.Embolden, Slant: st.Slant, Upright: it.stance != lying}
 	first := int32(len(l.glyphs))
 	left := x
 	n := q.to - q.from
@@ -590,6 +604,11 @@ func (e *Engine) run(cs []cluster, q *part, x, baseline float64) float64 {
 		l.boxes = append(l.boxes, box{start: c.start, end: c.end, x: float32(x), width: float32(c.adv), level: q.level})
 		pc := &e.pieces[c.piece]
 		gs := pc.glyphs[c.g0:c.g1]
+		if it.stance != lying {
+			e.place(it, st, &r, c, x, baseline)
+			x += c.adv
+			continue
+		}
 		sum, pen := int64(0), x
 		for k := range gs {
 			sum += int64(gs[k].XAdvance)
@@ -608,7 +627,7 @@ func (e *Engine) run(cs []cluster, q *part, x, baseline float64) float64 {
 			l.glyphs = append(l.glyphs, Glyph{
 				GID: g.GID, Cluster: at,
 				X:       float32(pen + float64(float64(units+int64(g.XOffset))*it.scale)),
-				Y:       float32(baseline - float64(st.Shift) - float64(float64(g.YOffset)*it.scale)),
+				Y:       float32(baseline - float64(float64(g.YOffset)*it.scale)),
 				Advance: float32(float64(g.XAdvance) * it.scale),
 			})
 			units += int64(g.XAdvance)
@@ -679,4 +698,7 @@ func (e *Engine) finish() {
 		ln.Runs = runs[:len(runs):len(runs)]
 	}
 	l.height = float32(l.y)
+	if l.writing == VerticalLR {
+		l.stack()
+	}
 }

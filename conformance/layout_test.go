@@ -24,13 +24,14 @@ type browserCase struct {
 	Width float32 `json:"width"`
 	CSS   string  `json:"css"`
 	Dir   string  `json:"dir"`
+	Lang  string  `json:"lang"`
 
 	style forma.Style
 	p     forma.Paragraph
 }
 
 type browserResult struct {
-	Chars         []*[3]float32
+	Chars         []*[4]float32
 	Width, Height float32
 }
 

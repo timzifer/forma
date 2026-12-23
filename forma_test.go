@@ -41,10 +41,14 @@ func check(t *testing.T, l *Layout) {
 			t.Fatalf("line %d has %d to %d, next %d, after %d", i, ln.Start, ln.End, ln.Next, at)
 		}
 		at = ln.Next
-		if ln.Top() < bottom-0.01 && l.styles[0].LineHeight == 0 {
-			t.Fatalf("line %d starts at %g above %g", i, ln.Top(), bottom)
+		top, end := ln.Top(), ln.Bottom()
+		if l.writing == VerticalLR {
+			top, end = -end, -top
 		}
-		bottom = ln.Bottom()
+		if top < bottom-0.01 && l.styles[0].LineHeight == 0 {
+			t.Fatalf("line %d starts at %g above %g", i, top, bottom)
+		}
+		bottom = end
 		covered := make([]bool, ln.End-ln.Start)
 		x := float32(math.Inf(-1))
 		for _, b := range l.boxesOf(&ln) {
@@ -321,14 +325,16 @@ func TestAllocs(t *testing.T) {
 	p := Paragraph{Width: 150, Align: Justify, MaxLines: 40, Ellipsis: "…"}
 	var rects []Rect
 	run := func() {
+		p.Writing = (p.Writing + 1) % 3
 		e.Into(&l, text, st, nil, p)
 		rects = l.AppendSelection(rects[:0], 5, 200)
 		l.HitTest(30, 50)
 		l.Bounds()
 	}
-	run()
-	run()
-	if n := testing.AllocsPerRun(20, run); n != 0 {
+	for range 6 {
+		run()
+	}
+	if n := testing.AllocsPerRun(30, run); n != 0 {
 		t.Errorf("%g allocations", n)
 	}
 }
@@ -350,7 +356,9 @@ func FuzzLayout(f *testing.F) {
 		if more&8 != 0 {
 			p.Cell = 8
 		}
+		p.Writing = Writing(align / 6 % 3)
 		s := st
+		s.Orientation = Orientation(wrap / 4 % 3)
 		if more&16 != 0 {
 			s.LetterSpacing, s.WordSpacing = float32(x)/16, float32(x)/8
 		}
@@ -358,6 +366,7 @@ func FuzzLayout(f *testing.F) {
 		mid := len(text) / 2
 		s2 := s
 		s2.Size, s2.Features = 20, []shaping.Feature{{Tag: liga}}
+		s2.Combine = wrap/12%2 != 0
 		e.Into(&l, text, s, []Span{{mid, mid + 7, s2}}, p)
 		if s.LetterSpacing >= 0 && p.Indent >= 0 {
 			check(t, &l)

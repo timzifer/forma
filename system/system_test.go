@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/timzifer/forma"
 	"github.com/timzifer/forma/font"
@@ -203,8 +204,8 @@ func TestGoroutines(t *testing.T) {
 // TestMachine looks at the fonts that are really there. Windows and macOS always
 // have some.
 func TestMachine(t *testing.T) {
-	s := New()
-	t.Log(len(s.Faces()), "fonts,", len(s.Families()), "families")
+	s, start := New(), time.Now()
+	t.Log(len(s.Faces()), "fonts,", len(s.Families()), "families,", time.Since(start))
 	sure := runtime.GOOS == "windows" || runtime.GOOS == "darwin"
 	base, ok := s.Font(Query{})
 	if !ok {
@@ -224,7 +225,9 @@ func TestMachine(t *testing.T) {
 		}
 	}
 	for _, text := range []string{"العربية", "שלום", "हिन्दी", "ไทย", "日本語です", "汉字", "한국어", "👋🏽", "∑"} {
+		start := time.Now()
 		fonts := s.Fallback(text, Query{}, base)
+		t.Log(text, time.Since(start))
 		if !sure {
 			for _, f := range fonts {
 				t.Log(text, f.Family())

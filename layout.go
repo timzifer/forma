@@ -27,6 +27,7 @@ type Layout struct {
 	y                  float64
 	width, height, box float32
 	truncated          bool
+	writing            Writing
 	sorted             bool // no line ends higher up than the one before
 }
 
@@ -106,8 +107,12 @@ func (l *Layout) Bounds() Rect {
 				continue
 			}
 			lo, hi := float32(float32(e.Y0*scale)*r.Slant), float32(float32(e.Y1*scale)*r.Slant)
-			b := Rect{g.X + float32(e.X0*scale) + min(lo, hi) - bold, g.Y - float32(e.Y1*scale) - bold,
-				g.X + float32(e.X1*scale) + max(lo, hi) + bold, g.Y - float32(e.Y0*scale) + bold}
+			x0, x1 := float32((float32(e.X0*scale)+min(lo, hi)-bold)*(1-r.Squeeze)), float32((float32(e.X1*scale)+max(lo, hi)+bold)*(1-r.Squeeze))
+			y0, y1 := -float32(e.Y1*scale)-bold, bold-float32(e.Y0*scale)
+			if r.Upright {
+				x0, y0, x1, y1 = y0, -x1, y1, -x0
+			}
+			b := Rect{g.X + x0, g.Y + y0, g.X + x1, g.Y + y1}
 			if !some {
 				some, out = true, b
 			}
@@ -211,6 +216,19 @@ func (l *Layout) Caret(p Position) Caret {
 
 // lineAt returns the line at a height.
 func (l *Layout) lineAt(y float32) int {
+	if l.writing == VerticalLR {
+		// The first line is at the bottom.
+		if l.sorted {
+			i := sort.Search(len(l.lines), func(i int) bool { return y >= l.lines[i].Top() })
+			return min(i, len(l.lines)-1)
+		}
+		for i := range l.lines {
+			if y >= l.lines[i].Top() {
+				return i
+			}
+		}
+		return len(l.lines) - 1
+	}
 	if l.sorted {
 		i := sort.Search(len(l.lines), func(i int) bool { return y < l.lines[i].Bottom() })
 		return min(i, len(l.lines)-1)
@@ -435,7 +453,7 @@ func (l *Layout) step(p Position, left bool) Position {
 	return l.hit(next, edge)
 }
 
-// Vertical returns the position some lines further down, or up if lines is
+// Vertical returns the position some lines further on, or back if lines is
 // negative, that is nearest to x. A caller keeps x while a caret moves up and
 // down. Beyond the first and the last line are the ends of the text.
 func (l *Layout) Vertical(p Position, x float32, lines int) Position {
@@ -469,12 +487,16 @@ func (l *Layout) LineEnd(p Position) Position {
 	return l.settle(Position{l.lines[i].End, true}, i)
 }
 
-// Underline returns the rectangle of a line below the run.
+// Underline returns the rectangle of a line below the run. In vertical text it is to
+// the left of it.
 func (r *Run) Underline() Rect {
 	if r.Font == nil {
 		return Rect{}
 	}
 	m := r.Font.Metrics()
+	if r.Upright {
+		return r.rule(-(m.Ascent-m.Descent)/2, m.UnderlineThickness)
+	}
 	return r.rule(m.UnderlinePosition, m.UnderlineThickness)
 }
 
@@ -484,6 +506,9 @@ func (r *Run) Strikeout() Rect {
 		return Rect{}
 	}
 	m := r.Font.Metrics()
+	if r.Upright {
+		return r.rule(m.StrikeoutThickness/2, m.StrikeoutThickness)
+	}
 	return r.rule(m.StrikeoutPosition, m.StrikeoutThickness)
 }
 
