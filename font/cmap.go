@@ -20,20 +20,7 @@ type cmap struct {
 }
 
 func (c *cmap) init(t, os2 be.Data) {
-	n := t.Count(2, 4, 8)
-	find := func(platform, encoding int) bool {
-		for i := range n {
-			if t.U16(4+8*i) == platform && t.U16(6+8*i) == encoding {
-				s := t.At32(8 + 8*i)
-				switch s.U16(0) {
-				case 0, 4, 6, 10, 12, 13:
-					c.sub, c.format = s, s.U16(0)
-					return true
-				}
-			}
-		}
-		return false
-	}
+	find := func(platform, encoding int) bool { return c.find(t, platform, encoding) }
 	// The order of preference of HarfBuzz.
 	switch {
 	case find(3, 0):
@@ -53,7 +40,7 @@ func (c *cmap) init(t, os2 be.Data) {
 	case find(1, 0):
 		c.mac = true
 	}
-	for i := range n {
+	for i := range t.Count(2, 4, 8) {
 		if t.U16(4+8*i) == 0 && t.U16(6+8*i) == 5 {
 			if s := t.At32(8 + 8*i); s.U16(0) == 14 {
 				c.vars = s
@@ -62,10 +49,25 @@ func (c *cmap) init(t, os2 be.Data) {
 	}
 }
 
+// find looks for a subtable of t.
+func (c *cmap) find(t be.Data, platform, encoding int) bool {
+	for i := range t.Count(2, 4, 8) {
+		if t.U16(4+8*i) == platform && t.U16(6+8*i) == encoding {
+			s := t.At32(8 + 8*i)
+			switch s.U16(0) {
+			case 0, 4, 6, 10, 12, 13:
+				c.sub, c.format = s, s.U16(0)
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // Glyph returns the glyph for a character, 0 if there is none.
 func (f *Font) Glyph(r rune) GID {
 	if uint32(r) >= 0x10000 {
-		return f.checked(f.cmap.find(r))
+		return f.checked(f.cmap.glyph(r))
 	}
 	p := f.cmap.pages[r>>7].Load()
 	if p == nil {
@@ -87,7 +89,7 @@ func (f *Font) page(n int) *[128]GID {
 	p := new([128]GID)
 	any := false
 	for i := range p {
-		p[i] = f.checked(f.cmap.find(rune(n<<7 | i)))
+		p[i] = f.checked(f.cmap.glyph(rune(n<<7 | i)))
 		any = any || p[i] != 0
 	}
 	if !any {
@@ -97,7 +99,7 @@ func (f *Font) page(n int) *[128]GID {
 	return p
 }
 
-func (c *cmap) find(r rune) int {
+func (c *cmap) glyph(r rune) int {
 	if c.sub == nil || r < 0 || r > 0x10FFFF {
 		return 0
 	}

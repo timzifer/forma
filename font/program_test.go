@@ -258,3 +258,37 @@ func FuzzSubset(f *testing.F) {
 		}
 	})
 }
+
+// TestOldTables reads the character map for Mac OS and the names of glyphs of
+// format 2.5, which only old fonts have.
+func TestOldTables(t *testing.T) {
+	f, err := Parse(testfonts.Sans)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := f.NumGlyphs()
+	cmap := []byte{0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 12, 0, 6, 0, 16, 0, 0, 0, 0x8D, 0, 3, 0, 40, 0, 41, 0xFF, 0xFF}
+	post := make([]byte, 34+n)
+	post[1], post[2] = 2, 0x50
+	post[32], post[33] = byte(n>>8), byte(n)
+	post[34+10] = 26    // A is number 36
+	post[34+60] = 0xE9  // 60-23 is 37, B
+	post[34+300] = 0x80 // 300-128 is 172
+	f, err = Parse(testfonts.WithTables(testfonts.Sans, map[string][]byte{"cmap": cmap, "post": post}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g := f.Glyph('é'); g != 41 { // 0x8E in Mac OS Roman
+		t.Errorf("é is glyph %d", g)
+	}
+	for code, want := range map[byte]GID{0x8D: 40, 0x8E: 41, 0x8F: 0, 0xE9: 0} {
+		if g, ok := f.GlyphByCode(code); g != want || ok != (want != 0) {
+			t.Errorf("code %#x is glyph %d", code, g)
+		}
+	}
+	for g, want := range map[GID]string{10: "A", 60: "B", 300: macNames()[172], 299: ""} {
+		if got := f.GlyphName(g); got != want {
+			t.Errorf("glyph %d is %q, want %q", g, got, want)
+		}
+	}
+}

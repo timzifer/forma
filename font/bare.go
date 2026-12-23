@@ -228,6 +228,16 @@ func readPost(t be.Data) func(GID) string {
 			}
 			return ""
 		}
+	case 0x00025000: // how far each glyph is from its place in the order of the Mac
+		n := t.Count(32, 34, 1)
+		return func(g GID) string {
+			if int(g) < n {
+				if i := int(g) + int(int8(t.U8(34+int(g)))); i >= 0 && i < len(mac) {
+					return mac[i]
+				}
+			}
+			return ""
+		}
 	}
 	return func(GID) string { return "" }
 }
@@ -248,7 +258,8 @@ func (f *Font) GlyphByName(name string) (g GID, ok bool) {
 }
 
 // GlyphByCode returns the glyph of a byte in the encoding that is built into a
-// CFF or Type 1 font. Other fonts have none.
+// CFF or Type 1 font. For others it is the glyph that the character map for Mac
+// OS Roman, if there is one, has for the byte, whatever the character is.
 func (f *Font) GlyphByCode(code byte) (g GID, ok bool) {
 	f.names.codes.Do(func() {
 		switch {
@@ -257,7 +268,13 @@ func (f *Font) GlyphByCode(code byte) (g GID, ok bool) {
 		case f.cff != nil:
 			f.names.byCode = f.cff.codes()
 		default:
-			f.names.byCode = new([256]GID)
+			c := new([256]GID)
+			if m := (cmap{}); m.find(f.Table("cmap"), 1, 0) {
+				for i := range c {
+					c[i] = f.checked(m.lookup(i))
+				}
+			}
+			f.names.byCode = c
 		}
 	})
 	g = f.names.byCode[code]

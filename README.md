@@ -70,6 +70,7 @@ search for the fonts of the system.
 | `forma/bidi` | Bidirectional text |
 | `forma/woff` | Fonts for the web, WOFF and WOFF2, unpacked for `forma/font` |
 | `forma/raster` | Drawing with stilus, a module of its own |
+| `forma/fonts`, `forma/fonts/cjk` | Font files to embed, two modules of their own |
 
 ## How it is tested
 

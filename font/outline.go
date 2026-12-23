@@ -169,8 +169,11 @@ func (f *Font) glyph(g GID) be.Data {
 		}
 		a, b = 2*f.loca.U16(2*int(g)), 2*f.loca.U16(2*int(g)+2)
 	}
-	if a >= b {
+	if a == b {
 		return nil
+	}
+	if a > b { // damaged; what is there has to do, as in FreeType
+		b = len(f.glyf)
 	}
 	return f.glyf.Slice(a, min(b, len(f.glyf))-a)
 }
