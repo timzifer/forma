@@ -1,6 +1,7 @@
 package font
 
 import (
+	"iter"
 	"slices"
 	"sync/atomic"
 
@@ -197,6 +198,56 @@ func (c *cmap) lookup(r int) int {
 		}
 	}
 	return 0
+}
+
+// Characters goes through the characters the font has a glyph for, in order.
+func (f *Font) Characters() iter.Seq[rune] {
+	return func(yield func(rune) bool) {
+		c := &f.cmap
+		next := 0
+		// Glyphs asks for each character from first to last.
+		glyphs := func(first, last int) bool {
+			for r := max(first, next); r <= min(last, 0x10FFFF); r++ {
+				next = r + 1
+				if f.checked(c.glyph(rune(r))) != 0 && !yield(rune(r)) {
+					return false
+				}
+			}
+			return true
+		}
+		s := c.sub
+		switch {
+		case s == nil:
+			return
+		case c.symbol || c.mac || c.arabic != 0:
+			// Characters stand for others here.
+			if !glyphs(0, 0xFFFF) {
+				return
+			}
+		}
+		switch c.format {
+		case 0:
+			glyphs(0, 255)
+		case 4:
+			n := min(s.U16(6)/2, max(len(s)-16, 0)/8)
+			for i := range n {
+				if !glyphs(s.U16(16+2*n+2*i), s.U16(14+2*i)) {
+					return
+				}
+			}
+		case 6:
+			glyphs(s.U16(6), s.U16(6)+s.U16(8)-1)
+		case 10:
+			first := int(s.U32(12))
+			glyphs(first, first+int(s.U32(16))-1)
+		case 12, 13:
+			for i := range min(int(s.U32(12)), max(len(s)-16, 0)/12) {
+				if !glyphs(int(s.U32(16+12*i)), int(s.U32(20+12*i))) {
+					return
+				}
+			}
+		}
+	}
 }
 
 // GlyphVariation returns the glyph for a character with a variation selector.
