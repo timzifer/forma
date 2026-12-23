@@ -18,13 +18,22 @@ type cffFont struct {
 	charset be.Data
 	store   store
 	glyphs  int
-	matrix  [6]float64
 	cid     bool
+
+	strings  index
+	charsetN int // of a predefined charset, else 0
+	encoding int // offset, or 0 or 1 for a predefined one
+	top      be.Data
+	fdArray  index
 }
 
 type private struct {
 	subrs index
 	vs    int
+	// The width of glyphs that do not say it, and what others add theirs to.
+	width, nominal float32
+	dict           be.Data
+	shape          *shape
 }
 
 // index is a list of byte strings.
@@ -74,6 +83,12 @@ func (x *index) get(i int) be.Data {
 
 // dict calls f with the operators of a dictionary and their operands.
 func dict(d be.Data, f func(op int, v []float64)) {
+	rawDict(d, func(op int, v []float64, _ be.Data) { f(op, v) })
+}
+
+// rawDict calls f also with the bytes of the operands.
+func rawDict(d be.Data, f func(op int, v []float64, raw be.Data)) {
+	start := 0
 	var stack [48]float64
 	n := 0
 	push := func(v float64) {
@@ -87,12 +102,13 @@ func dict(d be.Data, f func(op int, v []float64)) {
 		at++
 		switch {
 		case b <= 21 || b == 24: // 24 is vstore of CFF2
+			raw := d[start : at-1]
 			if b == 12 {
 				b = 12<<8 | d.U8(at)
 				at++
 			}
-			f(b, stack[:n])
-			n = 0
+			f(b, stack[:n], raw)
+			n, start = 0, at
 		case b == 28:
 			push(float64(d.I16(at)))
 			at += 2
@@ -151,9 +167,10 @@ func readCFF(d be.Data, two bool, glyphs int) *cffFont {
 		var tops index
 		tops, at = readIndex(d, at, false)
 		top = tops.get(0)
-		_, at = readIndex(d, at, false) // strings
+		c.strings, at = readIndex(d, at, false)
 		c.global, _ = readIndex(d, at, false)
 	}
+	c.top = top
 	var chars, fdArray, fdSelect, store, charset int
 	var priv [2]int
 	dict(top, func(op int, v []float64) {
@@ -164,6 +181,8 @@ func readCFF(d be.Data, two bool, glyphs int) *cffFont {
 		switch op {
 		case 15:
 			charset = x
+		case 16:
+			c.encoding = x
 		case 17:
 			chars = x
 		case 18:
@@ -172,10 +191,6 @@ func readCFF(d be.Data, two bool, glyphs int) *cffFont {
 			}
 		case 24:
 			store = x
-		case 12<<8 | 7:
-			if len(v) == 6 {
-				copy(c.matrix[:], v)
-			}
 		case 12<<8 | 30:
 			c.cid = true
 		case 12<<8 | 36:
@@ -193,13 +208,15 @@ func readCFF(d be.Data, two bool, glyphs int) *cffFont {
 	}
 	if charset > 2 {
 		c.charset = d.From(charset)
+	} else if !c.cid {
+		c.charsetN = charset
 	}
 	if two && store > 0 {
 		c.store = readStore(d.From(store + 2))
 	}
 	readPrivate := func(size, off int) private {
 		p := d.Slice(off, size)
-		out := private{}
+		out := private{dict: p}
 		dict(p, func(op int, v []float64) {
 			if len(v) == 0 {
 				return
@@ -207,6 +224,10 @@ func readCFF(d be.Data, two bool, glyphs int) *cffFont {
 			switch op {
 			case 19:
 				out.subrs, _ = readIndex(d, off+int(v[0]), two)
+			case 20:
+				out.width = float32(v[0])
+			case 21:
+				out.nominal = float32(v[0])
 			case 22:
 				out.vs = int(v[0])
 			}
@@ -215,6 +236,7 @@ func readCFF(d be.Data, two bool, glyphs int) *cffFont {
 	}
 	if fdArray > 0 {
 		fonts, _ := readIndex(d, fdArray, two)
+		c.fdArray = fonts
 		for i := range min(fonts.n, maxPrivate) {
 			priv = [2]int{}
 			dict(fonts.get(i), func(op int, v []float64) {
@@ -285,6 +307,12 @@ func (f *Font) CID(g GID) (cid int, ok bool) {
 func (c *cffFont) sid(g GID) int {
 	d := c.charset
 	if g == 0 || d == nil {
+		switch c.charsetN {
+		case 1:
+			return listed(expertCharset[:], g)
+		case 2:
+			return listed(expertSubsetCharset[:], g)
+		}
 		return int(g)
 	}
 	switch d.U8(0) {
@@ -307,6 +335,84 @@ func (c *cffFont) sid(g GID) int {
 	return 0
 }
 
+func listed(l []uint16, g GID) int {
+	if int(g) < len(l) {
+		return int(l[g])
+	}
+	return 0
+}
+
+// name returns the name of a glyph.
+func (c *cffFont) name(g GID) string {
+	if c.cid || c.two || int(g) >= c.chars.n {
+		return ""
+	}
+	sid := c.sid(g)
+	if sid == 0 && g != 0 {
+		return ""
+	}
+	if std := standardNames(); sid < len(std) {
+		return std[sid]
+	} else {
+		return string(c.strings.get(sid - len(std)))
+	}
+}
+
+// codes returns the glyphs of the encoding built into the font.
+func (c *cffFont) codes() *[256]GID {
+	out := new([256]GID)
+	if c.cid || c.two {
+		return out
+	}
+	bySID := make(map[int]GID, c.chars.n)
+	for g := min(c.chars.n, 1<<16) - 1; g > 0; g-- {
+		bySID[c.sid(GID(g))] = GID(g)
+	}
+	switch c.encoding {
+	case 0:
+		for code := range out {
+			if sid := standardSID(code); sid != 0 {
+				out[code] = bySID[sid]
+			}
+		}
+		return out
+	case 1: // for small capitals and old figures; no font in PDF files has it
+		return out
+	}
+	d := c.data.From(c.encoding)
+	put := func(code, g int) {
+		if code < 256 && g < c.chars.n {
+			out[code] = GID(g)
+		}
+	}
+	n, at := d.U8(1), 2
+	switch d.U8(0) & 0x7f {
+	case 0:
+		for i := range n {
+			put(d.U8(at), i+1)
+			at++
+		}
+	case 1:
+		g := 1
+		for range n {
+			first := d.U8(at)
+			for k := range d.U8(at+1) + 1 {
+				put(first+k, g)
+				g++
+			}
+			at += 2
+		}
+	}
+	if d.U8(0)&0x80 != 0 {
+		for i := range d.U8(at) {
+			if g, ok := bySID[d.U16(at+2+3*i)]; ok {
+				put(d.U8(at+1+3*i), int(g))
+			}
+		}
+	}
+	return out
+}
+
 // charstring runs the programs that draw glyphs.
 type charstring struct {
 	c       *cffFont
@@ -318,6 +424,9 @@ type charstring struct {
 	open    bool
 	hints   int
 	width   bool // the width was looked for
+	advance float32
+	measure bool  // stop when the width is known
+	used    *used // what is run
 	steps   int
 	scalars []float32 // of the regions the current vsindex names
 	regions [64]float32
@@ -342,13 +451,14 @@ func (c *cffFont) outline(f *Font, o *Outline, g GID) bool {
 	s := o.cff
 	s.c, s.o, s.priv = c, o, c.dictOf(g)
 	s.n, s.x, s.y, s.open, s.hints, s.steps, s.done, s.parts = 0, 0, 0, false, 0, 0, false, false
-	s.width = c.two
+	s.width, s.advance = c.two, s.priv.width
 	s.all = f.cff2
 	if c.two {
 		s.setStore(s.priv.vs)
 	}
 	s.run(d, 0)
 	s.closePath()
+	s.priv.shape.apply(o)
 	s.c, s.priv, s.o, s.all = nil, nil, nil, nil
 	return true
 }
@@ -427,8 +537,12 @@ func (s *charstring) args(n int) []float32 {
 	if !s.width {
 		s.width = true
 		if n >= 0 && len(v) > n || n < 0 && len(v)%2 == 1 {
+			if !s.parts {
+				s.advance = s.priv.nominal + v[0]
+			}
 			v = v[1:]
 		}
+		s.done = s.done || s.measure
 	}
 	return v
 }
@@ -440,7 +554,11 @@ func (s *charstring) call(x *index, depth int) {
 	} else if x.n >= 1240 {
 		bias = 1131
 	}
-	if d := x.get(int(s.pop()) + bias); d != nil && depth < maxCalls {
+	i := int(s.pop()) + bias
+	if d := x.get(i); d != nil && depth < maxCalls {
+		if s.used != nil {
+			s.used.subr(s, x, i)
+		}
 		s.run(d, depth+1)
 	}
 }
@@ -627,6 +745,9 @@ func (s *charstring) accent(dx, dy float32, base, mark int) {
 		sid := standardSID(code)
 		for g := range min(s.c.glyphs, s.c.chars.n) {
 			if g > 0 && s.c.sid(GID(g)) == sid {
+				if s.used != nil {
+					s.used.glyph(GID(g))
+				}
 				s.closePath()
 				s.n, s.hints, s.x, s.y, s.width, s.done = 0, 0, 0, 0, false, false
 				if i == 1 {

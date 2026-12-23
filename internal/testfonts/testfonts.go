@@ -1,4 +1,5 @@
-// Package testfonts holds small fonts for tests. Their license is data/OFL.txt.
+// Package testfonts holds small fonts for tests. Their license is data/OFL.txt,
+// but for test.cff, which is part of this project.
 package testfonts
 
 import (
@@ -19,6 +20,8 @@ var (
 	Variable []byte // the letters abc, with gvar, HVAR and VVAR
 	//go:embed data/AdobeVFPrototype.otf
 	CFF2 []byte // the dollar, with two shapes
+	//go:embed data/test.cff
+	CFF []byte // a program without tables, made for the tests: A, acute, Aacute of both, and box
 )
 
 // All lists the fonts.

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/timzifer/forma/font"
+	"github.com/timzifer/forma/internal/sfnt"
 )
 
 // The results themselves are compared with fontTools in conformance.
@@ -58,7 +59,7 @@ func TestDecode(t *testing.T) {
 			if err != nil || !Is(packed) {
 				t.Fatal(name, ext, err)
 			}
-			if s := checksum(got); s != 0xB1B0AFBA {
+			if s := sfnt.Checksum(got); s != 0xB1B0AFBA {
 				t.Errorf("%s%s: checksum %x", name, ext, s)
 			}
 			same(t, parse(t, got), want)

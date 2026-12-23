@@ -16,6 +16,7 @@ import (
 	"slices"
 
 	"github.com/timzifer/forma/internal/be"
+	"github.com/timzifer/forma/internal/sfnt"
 )
 
 // MaxSize is the largest font that Decode makes, in bytes.
@@ -56,18 +57,6 @@ const headTag = 'h'<<24 | 'e'<<16 | 'a'<<8 | 'd'
 
 func pad(n int) int { return (n + 3) &^ 3 }
 
-// checksum sums up data as numbers of 32 bits.
-func checksum(data []byte) uint32 {
-	var sum uint32
-	for len(data) >= 4 {
-		sum += binary.BigEndian.Uint32(data)
-		data = data[4:]
-	}
-	var rest [4]byte
-	copy(rest[:], data)
-	return sum + binary.BigEndian.Uint32(rest[:])
-}
-
 // A face is a font of the file: the numbers of its tables.
 type face struct {
 	flavor uint32
@@ -95,10 +84,9 @@ func build(tables []table, faces []face, collection bool) ([]byte, error) {
 			t.data = slices.Clone(t.data)
 			clear(t.data[8:12]) // set below
 		}
-		t.sum = checksum(t.data)
+		t.sum = sfnt.Checksum(t.data)
 	}
 	out := make([]byte, 0, size)
-	u16 := func(v int) { out = binary.BigEndian.AppendUint16(out, uint16(v)) }
 	u32 := func(v uint32) { out = binary.BigEndian.AppendUint32(out, v) }
 	if collection {
 		u32('t'<<24 | 't'<<16 | 'c'<<8 | 'f')
@@ -109,16 +97,8 @@ func build(tables []table, faces []face, collection bool) ([]byte, error) {
 		}
 	}
 	for _, f := range faces {
-		n := len(f.tables)
-		power := 0
-		for 2<<power <= n {
-			power++
-		}
-		u32(f.flavor)
-		u16(n)
-		u16(16 << power)
-		u16(power)
-		u16(16*n - 16<<power)
+		out = append(out, make([]byte, 12)...)
+		sfnt.Header(out[len(out)-12:], f.flavor, len(f.tables))
 		slices.SortStableFunc(f.tables, func(a, b int) int {
 			if tables[a].tag < tables[b].tag {
 				return -1
@@ -142,7 +122,7 @@ func build(tables []table, faces []face, collection bool) ([]byte, error) {
 	if !collection {
 		for i := range tables {
 			if t := &tables[i]; t.tag == headTag && len(t.data) >= 12 {
-				binary.BigEndian.PutUint32(out[t.offset+8:], 0xB1B0AFBA-checksum(out))
+				binary.BigEndian.PutUint32(out[t.offset+8:], 0xB1B0AFBA-sfnt.Checksum(out))
 				break
 			}
 		}

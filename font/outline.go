@@ -43,6 +43,7 @@ type Outline struct {
 	tuple       []Point
 	touched     []bool
 	cff         *charstring
+	t1          *machine
 }
 
 type point struct {
@@ -105,6 +106,9 @@ func (f *Font) Outline(o *Outline, g GID) bool {
 	if f.cff != nil {
 		return f.cff.outline(f, o, g)
 	}
+	if f.t1 != nil {
+		return f.t1.outline(o, g)
+	}
 	if len(f.glyf) == 0 {
 		return false
 	}
@@ -128,7 +132,7 @@ func (f *Font) Extents(o *Outline, g GID) (Rect, bool) {
 			return Rect{whole(r.X0), whole(r.Y0), whole(r.X1), whole(r.Y1)}, true
 		}
 	}
-	if f.cff == nil && f.coords == nil {
+	if !f.CFF() && f.coords == nil {
 		d := f.glyph(g)
 		if len(f.loca) == 0 {
 			return Rect{}, false

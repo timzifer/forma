@@ -29,6 +29,7 @@ for these versions:
 | HarfBuzz | 15.0.0 | uharfbuzz 0.57.0 from PyPI, or the container of `make oracle` |
 | Chromium | 159.0.8154.112 | Playwright 1.63.0, as in `conformance/oracle/package-lock.json` |
 | fontTools with brotli | 4.69.1 and 1.2.1 | PyPI |
+| FreeType, through freetype-py 2.5.1 | 2.13.2 | PyPI |
 | Tests of HarfBuzz, more fonts | as in `conformance/go.sum` | the module go-text/typesetting-utils |
 | Noto Sans, Noto Naskh Arabic | any | `/usr/share/fonts/truetype/noto`, package fonts-noto-core |
 

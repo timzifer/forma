@@ -1,5 +1,6 @@
 // Package font reads TrueType and OpenType fonts: characters, metrics,
-// outlines, colours and variations.
+// outlines, colours and variations. It also reads the bare CFF and Type 1
+// programs that PDF files embed, and makes subsets of fonts.
 //
 // A damaged font gives wrong or missing glyphs, never a panic, and the work and
 // memory for one glyph are bounded.
@@ -55,6 +56,9 @@ type program struct {
 	glyf       be.Data
 	gvar       gvar
 	cff        *cffFont
+	t1         *type1
+	bare       *bare // of a font without tables
+	names      naming
 	vorg       be.Data
 	hvar       deltaMap
 	vvar       deltaMap
@@ -79,6 +83,8 @@ const maxFonts = 1024
 var (
 	errFormat  = errors.New("font: not a TrueType or OpenType font (package woff unpacks WOFF)")
 	errDamaged = errors.New("font: the font is damaged")
+	errNotCFF  = errors.New("font: not a CFF program")
+	errNotT1   = errors.New("font: not a Type 1 program")
 )
 
 // Parse reads the first font of a TrueType or OpenType file. The font keeps
@@ -229,10 +235,10 @@ func (f *Font) NumGlyphs() int { return f.glyphs }
 
 // HasOutlines reports whether the font has shapes for its glyphs, and not only
 // pictures.
-func (f *Font) HasOutlines() bool { return f.cff != nil || len(f.glyf) > 0 }
+func (f *Font) HasOutlines() bool { return f.CFF() || len(f.glyf) > 0 }
 
 // CFF reports whether the outlines are of PostScript kind, with cubic curves.
-func (f *Font) CFF() bool { return f.cff != nil }
+func (f *Font) CFF() bool { return f.cff != nil || f.t1 != nil }
 
 // Attachment returns what make made for the font the first time. It lets a
 // package that uses fonts keep something with each of them; only package
@@ -252,6 +258,9 @@ func (f *Font) Attachment(make func() any) any {
 func (f *Font) Advance(g GID) int {
 	if int(g) >= f.glyphs {
 		return 0
+	}
+	if f.bare != nil {
+		return f.bare.advance(f, g)
 	}
 	if f.hlong == 0 {
 		if f.hmtx == nil {
