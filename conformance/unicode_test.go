@@ -13,7 +13,7 @@ import (
 	"github.com/timzifer/forma/segment"
 )
 
-const unicodeVersion = "17.0.0"
+const unicodeVersion = "18.0.0"
 
 // unicodeFile returns a test file of the Unicode Character Database, from
 // testdata/unicode if it was fetched before.

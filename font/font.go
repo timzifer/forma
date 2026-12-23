@@ -28,6 +28,7 @@ type Font struct {
 	vadv   []float32
 	mvar   []float32
 	gvars  []float32 // scalars of the shared tuples of gvar
+	colr   []float32 // of the store of COLR
 	cff2   []float32
 
 	metrics Metrics

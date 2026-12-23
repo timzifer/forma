@@ -20,7 +20,7 @@ import (
 	"strings"
 )
 
-const version = "17.0.0"
+const version = "18.0.0"
 
 //go:embed grammar ms-use
 var data embed.FS

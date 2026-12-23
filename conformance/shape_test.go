@@ -117,6 +117,7 @@ var suiteExceptions = map[string]string{
 
 // Fonts for which random texts have no answer.
 var randomExceptions = map[string]string{
+	"Twentyfour.ttf":         "the same",
 	"TestMORXTwentyfour.ttf": "a machine that never ends; where it is stopped is up to the limits",
 }
 
@@ -158,6 +159,9 @@ func compare(t *testing.T, cases []shapeCase, n *tally) {
 			}
 			n.all++
 			what := ""
+			// The circle that HarfBuzz puts between vowels takes no space if
+			// the font does not say what is a mark. Ours does.
+			circle := int(f.Glyph(0x25CC))
 			if len(got) != len(w.Glyphs) {
 				what = "glyphs"
 			}
@@ -166,12 +170,13 @@ func compare(t *testing.T, cases []shapeCase, n *tally) {
 				a, b := got[k], w.Glyphs[k]
 				if a[0] != b[0] || a[1] != b[1] {
 					what = "glyphs"
-				} else if [4]int(a[2:6]) != [4]int(b[2:6]) {
+				} else if [4]int(a[2:6]) != [4]int(b[2:6]) && !(a[0] == circle && f.Table("GDEF") == nil) {
 					what = "places"
 				}
-				// HarfBuzz forgets the flag after insertions of morx, where it
+				// HarfBuzz forgets flags where a font makes more glyphs: it
 				// compares places in the output with places in the input.
-				flags = flags || a[6] != b[6] && (b[6] != 0 || f.Table("morx") == nil)
+				more := f.Table("morx") != nil || len(got) > utf8.RuneCountInString(c.text)
+				flags = flags || a[6] != b[6] && (b[6] != 0 || !more)
 			}
 			switch {
 			case what == "glyphs":

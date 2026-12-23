@@ -122,6 +122,12 @@ func (f *Font) Extents(o *Outline, g GID) (Rect, bool) {
 	if r, ok := f.pictureExtents(g); ok {
 		return r, true
 	}
+	if f.color.clips != nil {
+		w := painter{f: f, scalars: f.colr}
+		if r, ok := w.clip(g); ok {
+			return Rect{whole(r.X0), whole(r.Y0), whole(r.X1), whole(r.Y1)}, true
+		}
+	}
 	if f.cff == nil && f.coords == nil {
 		d := f.glyph(g)
 		if len(f.loca) == 0 {

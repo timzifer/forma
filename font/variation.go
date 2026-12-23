@@ -124,6 +124,7 @@ func (f *Font) Instance(vars ...Variation) *Font {
 		out.vadv = f.vvar.store.scalars(coords)
 		out.mvar = f.mvarS.scalars(coords)
 		out.gvars = f.gvar.scalars(coords)
+		out.colr = f.color.store.scalars(coords)
 		if f.cff != nil {
 			out.cff2 = f.cff.store.scalars(coords)
 		}

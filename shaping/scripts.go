@@ -70,7 +70,7 @@ func reorderHebrew(s *Shaper, start, end int) {
 	in := s.b.info
 	for i := start + 2; i < end; i++ {
 		a, b, c := in[i-2].class(), in[i-1].class(), in[i].class()
-		if (a == 20 || a == 21) && (b == 22 || b == 14) && (c == markClass(0, 22) || c == below) {
+		if (a == 20 || a == 21) && (b == markClass(0, 10) || b == markClass(0, 14)) && (c == markClass(0, 22) || c == below) {
 			s.b.merge(i-1, i+1)
 			in[i-1], in[i] = in[i], in[i-1]
 			break
@@ -79,6 +79,7 @@ func reorderHebrew(s *Shaper, start, end int) {
 }
 
 var hangulModel = model{
+	fallback: true,
 	collect: func(b *builder) {
 		b.add("ljmo", 0, 1)
 		b.add("vjmo", 0, 1)

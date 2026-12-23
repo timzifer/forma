@@ -169,6 +169,7 @@ func (f *layoutFont) newPlan(k *planKey) *plan {
 	horizontal := k.direction < TTB
 	p.morx = f.aat.morx && (horizontal || len(f.gsub.d) == 0)
 	p.model = modelFor(k.script, horizontal, p.script[0])
+	fallback := p.model.fallback
 	if p.morx && p.model != &defaultModel {
 		p.model = &dumbModel
 	}
@@ -198,12 +199,12 @@ func (f *layoutFont) newPlan(k *planKey) *plan {
 		if f.aat.kerx {
 			p.kerx = true
 		} else if f.kern.ok {
-			p.kern = p.model.fallback
+			p.kern = fallback
 		}
 	}
 	p.zeroMarks = p.model.zero != zeroNone && !p.kerx && !(p.kern && f.kern.machine)
 	p.adjustMarks = !p.gpos && !p.kerx && !(p.kern && f.kern.cross)
-	p.fallbackMarks = p.adjustMarks && p.model.fallback
+	p.fallbackMarks = p.adjustMarks && fallback
 	if p.morx {
 		p.adjustMarks = false
 	}

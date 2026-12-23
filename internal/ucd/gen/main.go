@@ -20,7 +20,7 @@ import (
 	"strings"
 )
 
-const version = "17.0.0"
+const version = "18.0.0"
 
 const maxRune = 0x10FFFF
 

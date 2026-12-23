@@ -219,10 +219,7 @@ func (c *color) paint(g GID) be.Data {
 // Paint draws a glyph in the colours of a palette. It returns false if the glyph
 // has none.
 func (f *Font) Paint(g GID, palette int, p Painter) bool {
-	w := painter{f: f, p: p, palette: palette}
-	if len(f.coords) > 0 {
-		w.scalars = f.color.store.scalars(f.coords)
-	}
+	w := painter{f: f, p: p, palette: palette, scalars: f.colr}
 	one := Affine{XX: 1, YY: 1}
 	if d := f.color.paint(g); d != nil {
 		box, ok := w.clip(g)

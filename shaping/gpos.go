@@ -316,7 +316,7 @@ func (c *applier) markToBase(s *subtable, mark int) bool {
 		// Of the pieces of one glyph the marks go to the first.
 		ok := !g.multiplied() || g.ligComp() == 0
 		if s.kind == posMarkBase && !ok {
-			ok = j == 0 || in[j-1].mark() || g.ligID() != in[j-1].ligID() || g.ligComp() != in[j-1].ligComp()+1
+			ok = j == 0 || in[j-1].mark() || !in[j-1].multiplied() || g.ligID() != in[j-1].ligID() || g.ligComp() != in[j-1].ligComp()+1
 		}
 		if ok || s.cov2.index(g.gid) >= 0 {
 			c.base = j

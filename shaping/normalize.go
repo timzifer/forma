@@ -216,7 +216,9 @@ func (s *Shaper) selectors(end int) {
 		} else {
 			// Let the font see them.
 			s.nextChar(f.Glyph(r))
-			s.nextChar(f.Glyph(b.info[b.idx].r))
+			v := &b.info[b.idx]
+			v.uni = v.uni&uniIgnorable | uint16(ucd.Cf)
+			s.nextChar(f.Glyph(v.r))
 		}
 		for b.idx < end && variationSelector(b.info[b.idx].r) {
 			s.nextChar(f.Glyph(b.info[b.idx].r))

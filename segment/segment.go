@@ -81,7 +81,7 @@ func (g *Segmenter) graphemes(dst []Break, s string) {
 		if s[i]-' ' < 0x5F && i > 0 && s[i-1]-' ' < 0x5F {
 			dst[i] |= Grapheme
 			i++
-			st.prev, st.conjunct, st.emoji = ucd.GBOther, 0, 0
+			st.prev, st.conjunct, st.emoji = ucd.GBOther, false, 0
 			continue
 		}
 		r, size := rune(s[i]), 1
@@ -102,7 +102,7 @@ type graphemes struct {
 	prev     ucd.Grapheme
 	started  bool
 	odd      bool  // an odd number of regional indicators
-	conjunct uint8 // 1 after a consonant, 2 after a consonant and a linker
+	conjunct bool  // after a linker
 	emoji    uint8 // 1 after a pictograph, 2 after a pictograph and a joiner
 }
 
@@ -118,14 +118,14 @@ func (g *graphemes) boundary(p *ucd.Props) bool {
 	case b == ucd.GBControl || b == ucd.GBCR || b == ucd.GBLF: // GB5
 	case b == ucd.GBExtend || b == ucd.GBZWJ || b == ucd.GBSpacingMark || a == ucd.GBPrepend: // GB9
 		brk = false
-	case a == ucd.GBOther && b == ucd.GBOther && g.conjunct != 2 && g.emoji != 2:
+	case a == ucd.GBOther && b == ucd.GBOther && !g.conjunct && g.emoji != 2:
 	case a == ucd.GBL && (b == ucd.GBL || b == ucd.GBV || b == ucd.GBLV || b == ucd.GBLVT): // GB6
 		brk = false
 	case (a == ucd.GBLV || a == ucd.GBV) && (b == ucd.GBV || b == ucd.GBT): // GB7
 		brk = false
 	case (a == ucd.GBLVT || a == ucd.GBT) && b == ucd.GBT: // GB8
 		brk = false
-	case g.conjunct == 2 && p.Flags&ucd.Consonant != 0: // GB9c
+	case g.conjunct && p.Flags&ucd.Consonant != 0: // GB9c
 		brk = false
 	case g.emoji == 2 && p.Flags&ucd.Pictographic != 0: // GB11
 		brk = false
@@ -134,14 +134,7 @@ func (g *graphemes) boundary(p *ucd.Props) bool {
 	}
 	g.started, g.prev = true, b
 	g.odd = b == ucd.GBRegionalIndicator && !g.odd
-	switch {
-	case p.Flags&ucd.Consonant != 0:
-		g.conjunct = 1
-	case p.Flags&ucd.Linker != 0 && g.conjunct != 0:
-		g.conjunct = 2
-	case p.Flags&(ucd.ConjunctExtend|ucd.Linker) == 0:
-		g.conjunct = 0
-	}
+	g.conjunct = p.Flags&ucd.Linker != 0 || g.conjunct && p.Flags&ucd.ConjunctExtend != 0
 	switch {
 	case p.Flags&ucd.Pictographic != 0:
 		g.emoji = 1

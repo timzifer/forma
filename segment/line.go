@@ -133,7 +133,7 @@ func (g *Segmenter) lines(dst []Break, s string) {
 			continue
 		case notAfter.has(a), notBefore.has(b): // LB11, LB12, LB13
 			continue
-		case b == ucd.LBGL && a != ucd.LBSP && a != ucd.LBBA && !hyphens.has(a): // LB12a
+		case b == ucd.LBGL && a != ucd.LBSP && !hyphens.has(a): // LB12a
 			continue
 		case p == ucd.LBOP: // LB14
 			continue
