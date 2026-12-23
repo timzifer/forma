@@ -35,6 +35,8 @@ jobs:
       - run: go vet ./... && go test ./...
         shell: bash
         working-directory: raster
+      - name: Fonts of the system
+        run: go test ./system -count=1 -run TestMachine -v
 
   cross:
     name: Race detector and other targets
