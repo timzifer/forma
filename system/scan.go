@@ -64,9 +64,10 @@ func (s *Fonts) load() {
 	})
 }
 
-// each calls do for the numbers up to n, on all processors.
+// each calls do for the numbers up to n. There are more goroutines than processors, as
+// they wait for the disk if the files are not in memory yet.
 func each(n int, do func(int)) {
-	workers := min(runtime.GOMAXPROCS(0), n, 16)
+	workers := min(max(4*runtime.GOMAXPROCS(0), 16), n, 64)
 	var next atomic.Int64
 	var wg sync.WaitGroup
 	for range workers {

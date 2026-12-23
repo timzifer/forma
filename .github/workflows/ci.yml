@@ -38,6 +38,9 @@ jobs:
       - run: go vet ./... && go test ./...
         shell: bash
         working-directory: raster
+      - run: go vet ./... && go test ./...
+        shell: bash
+        working-directory: ximage
 
   cross:
     name: Race detector and other targets

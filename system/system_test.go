@@ -293,3 +293,24 @@ func BenchmarkFallback(b *testing.B) {
 		}
 	})
 }
+
+// A large file is not read as other ones on some systems.
+func TestLarge(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "large.ttf")
+	data := append(slices.Clone(testfonts.Sans), make([]byte, 5<<20)...)
+	if err := os.WriteFile(path, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := readFile(path); err != nil || !slices.Equal(got, data) {
+		t.Errorf("%d bytes, %v", len(got), err)
+	}
+	if _, err := readFile(path + "x"); !os.IsNotExist(err) {
+		t.Error(err)
+	}
+	s := NewDirs(filepath.Dir(path))
+	if faces := s.Faces(); len(faces) != 1 {
+		t.Errorf("%d fonts", len(faces))
+	} else if f, err := s.Open(faces[0]); err != nil || f.Glyph('a') == 0 {
+		t.Error("cannot be opened:", err)
+	}
+}

@@ -11,9 +11,10 @@ require (
 	github.com/timzifer/forma/fonts v0.0.0
 	github.com/timzifer/forma/fonts/cjk v0.0.0
 	github.com/timzifer/forma/raster v0.0.0
+	github.com/timzifer/forma/ximage v0.0.0-00010101000000-000000000000
 	github.com/timzifer/stilus v0.20.0
 	github.com/timzifer/stilus/gpu v0.8.2
-	golang.org/x/image v0.23.0
+	golang.org/x/image v0.49.0
 )
 
 require (
@@ -22,12 +23,14 @@ require (
 	github.com/gogpu/gpucontext v0.32.0 // indirect
 	github.com/gogpu/gputypes v0.8.2 // indirect
 	github.com/gogpu/naga v0.21.10 // indirect
-	golang.org/x/sys v0.47.0 // indirect
+	golang.org/x/sys v0.51.0 // indirect
 )
 
 replace github.com/timzifer/forma => ../
 
 replace github.com/timzifer/forma/raster => ../raster
+
+replace github.com/timzifer/forma/ximage => ../ximage
 
 replace github.com/timzifer/forma/fonts => ../fonts
 

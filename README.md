@@ -74,6 +74,8 @@ engine := forma.Engine{Dictionaries: words.All()}
 or takes the ones it needs, such as `thai.Dictionary` from `forma/words/thai`.
 Without, a line breaks at spaces, or anywhere if a word is too long for it.
 
+Coming from golang.org/x/image or go-text? [docs/migrating.md](docs/migrating.md) shows the way.
+
 ## Vertical text
 
 ```go
@@ -152,6 +154,7 @@ func label(text string, st forma.Style) *forma.Layout {
 | `forma/woff` | Fonts for the web, WOFF and WOFF2, unpacked for `forma/font` |
 | `forma/system` | The fonts of the machine, and which of them has a character |
 | `forma/raster` | Drawing with stilus, on the CPU or a GPU, a module of its own |
+| `forma/ximage` | Drawing on any `draw.Image`, and a `font.Face` for golang.org/x/image, a module of its own |
 | `forma/fonts`, `forma/fonts/cjk` | Font files to embed, two modules of their own |
 
 ## How it is tested
