@@ -28,6 +28,8 @@ wasm: ## the library builds for every kind of target
 fuzz:
 	go test . -run '^$$' -fuzz FuzzLayout -fuzztime $(FUZZTIME) -fuzzminimizetime 1x
 	go test ./segment -run '^$$' -fuzz FuzzBreaks -fuzztime $(FUZZTIME) -fuzzminimizetime 1x
+	go test ./words -run '^$$' -fuzz FuzzWords -fuzztime $(FUZZTIME) -fuzzminimizetime 1x
+	go test ./words -run '^$$' -fuzz FuzzDictionary -fuzztime $(FUZZTIME) -fuzzminimizetime 1x
 	go test ./bidi -run '^$$' -fuzz FuzzResolve -fuzztime $(FUZZTIME) -fuzzminimizetime 1x
 	go test ./font -run '^$$' -fuzz FuzzParse -fuzztime $(FUZZTIME) -fuzzminimizetime 1x
 	go test ./font -run '^$$' -fuzz FuzzDamage -fuzztime $(FUZZTIME) -fuzzminimizetime 1x

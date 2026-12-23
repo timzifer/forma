@@ -26,7 +26,12 @@ const (
 // A Segmenter finds boundaries. The zero value is ready to use. It keeps its
 // memory for the next text and must not be used by several goroutines at once.
 type Segmenter struct {
+	// Dictionaries find the words of scripts that have no spaces between them.
+	// Without one for a script, a line breaks nowhere within its text.
+	Dictionaries []*Dictionary
+
 	units []unit
+	run   []byte
 }
 
 // A unit is a character, or a character with the marks that a rule ignores.
@@ -57,6 +62,9 @@ func (g *Segmenter) Breaks(dst []Break, s string) []Break {
 	g.graphemes(dst, s)
 	g.words(dst, s)
 	g.lines(dst, s)
+	if len(g.Dictionaries) > 0 && len(s) > 0 {
+		g.dictionaries(dst, s)
+	}
 	return dst
 }
 

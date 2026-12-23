@@ -24,6 +24,9 @@ type Engine struct {
 	// CacheBytes limits the memory for glyphs that are kept, about. Zero is
 	// DefaultCache, and less than zero keeps none.
 	CacheBytes int
+	// Dictionaries find the words of Thai, Lao, Khmer and Burmese, for breaks of
+	// lines and for movement by words. Package words has them.
+	Dictionaries []*segment.Dictionary
 
 	cache  cache
 	shaper shaping.Shaper
@@ -116,6 +119,7 @@ func (e *Engine) Into(l *Layout, text string, st Style, spans []Span, p Paragrap
 		}
 	}
 	l.styles[0].span = -1
+	e.seg.Dictionaries = e.Dictionaries
 	l.breaks = e.seg.Breaks(l.breaks, text)
 	e.text, e.l, e.p = text, l, p
 	e.arena = e.arena[:0]
