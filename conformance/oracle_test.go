@@ -18,6 +18,9 @@ type oracle struct {
 	in  io.Writer
 	out *bufio.Reader
 	mu  sync.Mutex
+
+	checked sync.Once
+	version string
 }
 
 const oracleImage = "forma-oracle:0.57.0"
@@ -49,11 +52,14 @@ var startOracle = sync.OnceValue(func() *oracle {
 func theOracle(t testing.TB) *oracle {
 	o := startOracle()
 	if o == nil {
-		if os.Getenv("FORMA_ORACLE") != "" {
-			t.Fatal("no uharfbuzz and no image", oracleImage)
-		}
-		t.Skip("no oracle: pip install uharfbuzz, or make oracle")
+		lack(t, "no HarfBuzz: pip install uharfbuzz==0.57.0, or make oracle")
 	}
+	o.checked.Do(func() {
+		var v []string
+		o.ask(t, []question{{"kind": "version"}}, &v)
+		o.version = v[0]
+	})
+	version(t, "HarfBuzz", o.version, harfbuzzVersion)
 	return o
 }
 
@@ -118,7 +124,7 @@ func allFonts(t testing.TB) []string {
 		})
 	}
 	if len(out) == 0 {
-		t.Skip("no fonts")
+		lack(t, "no fonts")
 	}
 	return out
 }

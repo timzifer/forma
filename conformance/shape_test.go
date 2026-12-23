@@ -264,7 +264,7 @@ func parseFeatures(s string) (out []shaping.Feature) {
 func TestSuite(t *testing.T) {
 	files, _ := filepath.Glob(filepath.Join(reference(), "*", "tests", "*.tests"))
 	if len(files) == 0 {
-		t.Skip("no tests of HarfBuzz")
+		lack(t, "no tests of HarfBuzz")
 	}
 	var n tally
 	for _, file := range files {

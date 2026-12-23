@@ -1,4 +1,5 @@
-// Lays out texts with Chromium and prints where each character is.
+// Lays out texts with Chromium and writes where each character is.
+// Prints the version of Chromium.
 //
 // Usage: node browser.js cases.json result.json
 // Cases are {fonts: [{name, path}], cases: [{text, size, width, css, dir}]}.
@@ -38,5 +39,6 @@ const { chromium } = require('playwright');
     });
   }, input.cases);
   fs.writeFileSync(process.argv[3], JSON.stringify(out));
+  console.log(browser.version());
   await browser.close();
 })();

@@ -1,10 +1,12 @@
 # Everything runs locally. The comparisons need Python with uharfbuzz 0.57.0, or
-# Docker, and for layouts Node with Playwright. What is missing is skipped.
+# Docker, and Node with the Chromium of Playwright 1.63.0; make stage gets what
+# of it is missing. make conformance skips what is not there, make offline does
+# not.
 FUZZTIME ?= 10s
 SEED ?= 1
 UNICODE := conformance/testdata/unicode
 
-.PHONY: check test wasm fuzz bench conformance oracle generate
+.PHONY: check test wasm fuzz bench conformance stage offline oracle generate
 
 check: test wasm conformance ## all that must pass before a merge
 
@@ -37,6 +39,18 @@ bench:
 
 conformance: ## compare with Unicode's tests, HarfBuzz, FreeType and Chromium
 	cd conformance && go vet ./... && go test -count=1 . -seed $(SEED)
+
+stage: ## get what the comparisons need, to run them later without a network
+	cd conformance && go mod download
+	@python3 -c 'import uharfbuzz; assert uharfbuzz.__version__ == "0.57.0"' 2>/dev/null || \
+		docker image inspect forma-oracle:0.57.0 >/dev/null 2>&1 || \
+		pip install uharfbuzz==0.57.0
+	@cd conformance/oracle && node -e 'if (require("playwright/package.json").version != "1.63.0") throw 0' 2>/dev/null || \
+		{ npm ci && npx playwright install chromium; }
+	cd conformance && go test -count=1 -v -run TestFixtures .
+
+offline: ## conformance without a network; what is missing or of another version fails
+	cd conformance && GOPROXY=off FORMA_STRICT=1 go test -count=1 . -seed $(SEED)
 
 oracle: ## the container with HarfBuzz, where Python lacks it
 	docker build -t forma-oracle:0.57.0 conformance/oracle

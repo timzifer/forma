@@ -24,10 +24,10 @@ const version = "18.0.0"
 
 const maxRune = 0x10FFFF
 
-var cache = flag.String("cache", filepath.Join(os.TempDir(), "forma-ucd-"+version), "directory of the downloaded files")
+var cache = flag.String("cache", filepath.Join(os.TempDir(), "forma-ucd"), "directory of the downloaded files, by version")
 
 func fetch(name string) string {
-	file := filepath.Join(*cache, path.Base(name))
+	file := filepath.Join(*cache, version, path.Base(name))
 	if b, err := os.ReadFile(file); err == nil {
 		return string(b)
 	}
@@ -39,7 +39,7 @@ func fetch(name string) string {
 	}
 	b, err := io.ReadAll(resp.Body)
 	check(err)
-	check(os.MkdirAll(*cache, 0o755))
+	check(os.MkdirAll(filepath.Dir(file), 0o755))
 	check(os.WriteFile(file, b, 0o644))
 	return string(b)
 }

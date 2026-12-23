@@ -18,6 +18,22 @@ the API.
   that the compiler does not fuse them.
 - Every fix comes with a test. Changes for speed come with numbers from before and after.
 
+## Comparisons
+
+`make conformance` compares with whatever of the references is on the machine, and skips the rest. The results are known
+for these versions:
+
+| Reference | Version | From |
+| --- | --- | --- |
+| Test files of Unicode | 18.0.0 | unicode.org, kept in `conformance/testdata/unicode/18.0.0` |
+| HarfBuzz | 15.0.0 | uharfbuzz 0.57.0 from PyPI, or the container of `make oracle` |
+| Chromium | 159.0.8154.112 | Playwright 1.63.0, as in `conformance/oracle/package-lock.json` |
+| Tests of HarfBuzz, more fonts | as in `conformance/go.sum` | the module go-text/typesetting-utils |
+| Noto Sans, Noto Naskh Arabic | any | `/usr/share/fonts/truetype/noto`, package fonts-noto-core |
+
+`make stage` gets them, but for the Noto fonts, and says what is there. After that `make offline` runs every comparison
+without a network, and fails where a reference is missing or has another version.
+
 ## Workflow
 
 1. Fork and create a branch from `main`.

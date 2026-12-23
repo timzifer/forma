@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -37,12 +36,11 @@ type browserResult struct {
 
 const notoDir = "/usr/share/fonts/truetype/noto/"
 
+var notoFonts = []string{"NotoSans", "NotoNaskhArabic", "NotoSansDevanagari", "NotoSansHebrew"}
+
 // browse lays out cases with Chromium.
 func browse(t *testing.T, fonts []browserFont, cases []browserCase) (out []browserResult) {
 	t.Helper()
-	if _, err := exec.LookPath("node"); err != nil {
-		t.Skip("no node")
-	}
 	dir := t.TempDir()
 	in, res := filepath.Join(dir, "in.json"), filepath.Join(dir, "out.json")
 	data, err := json.Marshal(map[string]any{"fonts": fonts, "cases": cases})
@@ -52,9 +50,7 @@ func browse(t *testing.T, fonts []browserFont, cases []browserCase) (out []brows
 	if err := os.WriteFile(in, data, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if msg, err := exec.Command("node", "oracle/browser.js", in, res).CombinedOutput(); err != nil {
-		t.Skipf("no browser: %v\n%s", err, msg)
-	}
+	chromium(t, "browser.js", in, res)
 	if data, err = os.ReadFile(res); err != nil {
 		t.Fatal(err)
 	}
@@ -131,11 +127,11 @@ func layoutCases(n int, seed uint64, base forma.Style) []browserCase {
 func TestLayout(t *testing.T) {
 	var fonts []browserFont
 	var loaded []*font.Font
-	for _, n := range []string{"NotoSans", "NotoNaskhArabic", "NotoSansDevanagari", "NotoSansHebrew"} {
+	for _, n := range notoFonts {
 		p := notoDir + n + "-Regular.ttf"
 		data, err := os.ReadFile(p)
 		if err != nil {
-			t.Skip("no Noto fonts")
+			lack(t, "no Noto fonts:", err)
 		}
 		f, err := font.Parse(data)
 		if err != nil {

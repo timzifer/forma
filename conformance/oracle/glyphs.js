@@ -1,5 +1,5 @@
 // Draws glyphs with Chromium in a grid of 160 pixels, each with its origin at
-// 20, 120.
+// 20, 120. Prints the version of Chromium.
 //
 // Usage: node glyphs.js cases.json out.png
 const fs = require('fs');
@@ -26,5 +26,6 @@ const { chromium } = require('playwright');
     return c.toDataURL('image/png');
   }, { cases, names });
   fs.writeFileSync(process.argv[3], Buffer.from(url.split(',')[1], 'base64'));
+  console.log(browser.version());
   await browser.close();
 })();

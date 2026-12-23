@@ -7,7 +7,6 @@ import (
 	"image/draw"
 	"image/png"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"testing"
 
@@ -31,7 +30,7 @@ func TestGlyphPixels(t *testing.T) {
 	for _, f := range []string{colr, cbdt} {
 		data, err := os.ReadFile(f)
 		if err != nil {
-			t.Skip(err)
+			lack(t, err)
 		}
 		face, err := font.Parse(data)
 		if err != nil {
@@ -74,9 +73,7 @@ func glyphPixels(t *testing.T, cases []glyphCase) {
 	if err := os.WriteFile(in, data, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if msg, err := exec.Command("node", "oracle/glyphs.js", in, out).CombinedOutput(); err != nil {
-		t.Skipf("no browser: %v\n%s", err, msg)
-	}
+	chromium(t, "glyphs.js", in, out)
 	file, err := os.Open(out)
 	if err != nil {
 		t.Fatal(err)

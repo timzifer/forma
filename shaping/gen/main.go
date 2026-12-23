@@ -25,7 +25,7 @@ const version = "18.0.0"
 //go:embed grammar ms-use
 var data embed.FS
 
-var cache = flag.String("cache", filepath.Join(os.TempDir(), "forma-ucd-"+version), "directory of the downloaded files")
+var cache = flag.String("cache", filepath.Join(os.TempDir(), "forma-ucd"), "directory of the downloaded files, by version")
 
 func check(err error) {
 	if err != nil {
@@ -40,7 +40,7 @@ func own(name string) string {
 }
 
 func fetch(name string) string {
-	file := filepath.Join(*cache, name)
+	file := filepath.Join(*cache, version, name)
 	if b, err := os.ReadFile(file); err == nil {
 		return string(b)
 	}
@@ -52,7 +52,7 @@ func fetch(name string) string {
 	}
 	b, err := io.ReadAll(resp.Body)
 	check(err)
-	check(os.MkdirAll(*cache, 0o755))
+	check(os.MkdirAll(filepath.Dir(file), 0o755))
 	check(os.WriteFile(file, b, 0o644))
 	return string(b)
 }
