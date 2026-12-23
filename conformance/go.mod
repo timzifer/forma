@@ -7,7 +7,7 @@ require (
 	github.com/go-text/typesetting v0.3.5
 	github.com/go-text/typesetting-utils v0.0.0-20260419141703-4ffe8874dabc
 	github.com/gogpu/wgpu v0.34.14
-	github.com/timzifer/forma v0.1.0
+	github.com/timzifer/forma v0.2.0
 	github.com/timzifer/forma/fonts v0.0.0
 	github.com/timzifer/forma/fonts/cjk v0.0.0
 	github.com/timzifer/forma/raster v0.0.0
