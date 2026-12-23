@@ -99,8 +99,11 @@ func visible(c *stilus.Canvas, b forma.Rect, m stilus.Matrix) bool {
 }
 
 // DrawGlyph draws a glyph with its origin at 0, 0 of m. embolden and slant are
-// as in forma.Style.
+// as in forma.Style. Nothing is drawn unless size is more than zero.
 func (r *Renderer) DrawGlyph(c *stilus.Canvas, f *font.Font, g font.GID, size, embolden, slant float32, m stilus.Matrix, paint *stilus.Paint) {
+	if f == nil || !(size > 0) || paint == nil {
+		return
+	}
 	if f.HasColor() && r.color(c, f, g, size, slant, m, paint) {
 		return
 	}

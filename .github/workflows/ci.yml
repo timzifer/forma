@@ -77,6 +77,11 @@ jobs:
           go-version: stable
           cache-dependency-path: '**/go.sum'
       - run: make fuzz FUZZTIME=30s
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: fuzz
+          path: '**/testdata/fuzz'
 
   # The one check that main requires, see .github/rulesets.
   ci-ok:

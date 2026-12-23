@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"image"
 	"image/color"
+	"math"
 	"strings"
 	"testing"
 
@@ -168,8 +169,23 @@ func TestPaint(t *testing.T) {
 }
 
 // FuzzPaint draws from tables that make no sense.
+// TestNoSize draws glyphs of sizes that make no sense, which must neither draw
+// nor take memory.
+func TestNoSize(t *testing.T) {
+	fo := colorful(t, []byte{10, 0, 0, 6, 0, 40, 2, 0, 0, 0x40, 0})
+	c, img := canvas(100, 100)
+	before := bytes.Clone(img.Pix)
+	for _, size := range []float32{0, -20, -1e30, float32(math.Inf(-1)), float32(math.NaN())} {
+		new(Renderer).DrawGlyph(c, fo, fo.Glyph('a'), size, 0, 0.1, stilus.Translate(10, 80), ink1)
+	}
+	if !bytes.Equal(img.Pix, before) {
+		t.Error("something was drawn")
+	}
+}
+
 func FuzzPaint(f *testing.F) {
 	f.Add([]byte{10, 0, 0, 6, 0, 40, 2, 0, 0, 0x40, 0}, float32(30))
+	f.Add([]byte{10, 0, 0, 6, 0, 40, 2, 0, 0, 0x40, 0}, float32(-1e30))
 	f.Add([]byte{32, 0, 0, 8, 3, 0, 0, 13, 2, 0, 0, 0x40, 0, 2, 0, 1, 0x40, 0}, float32(300))
 	f.Add([]byte{4, 0, 0, 16, 0, 0, 0, 0, 1, 0, 1, 0, 0, 5, 0, 5, 1, 0, 2, 0, 0, 0, 0, 0x40, 0, 0x40, 0, 0, 1, 0x40, 0}, float32(60))
 	f.Fuzz(func(t *testing.T, paint []byte, size float32) {
