@@ -87,7 +87,7 @@ type indicPlan struct {
 	alone  bool
 	virama font.GID
 
-	rphf, pref, blwf, pstf, vatu, abvf, half, init uint32
+	rphf, pref, blwf, pstf, abvf, half, init uint32
 
 	// Lookups to ask which form a letter has.
 	doRphf, doPref, doBlwf, doPstf, doVatu []planLookup

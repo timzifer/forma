@@ -1,0 +1,78 @@
+name: CI
+
+# Started by hand only for now. Once the repository is public, add:
+#   push:
+#     branches: [main]
+#   pull_request:
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+          cache-dependency-path: '**/go.sum'
+      - name: gofmt
+        if: runner.os == 'Linux'
+        run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+      - run: go vet ./... && go test ./...
+        shell: bash
+      - run: go vet ./... && go test ./...
+        shell: bash
+        working-directory: raster
+
+  cross:
+    name: Race detector and other targets
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+          cache-dependency-path: '**/go.sum'
+      - run: make test wasm
+
+  conformance:
+    name: Conformance
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+          cache-dependency-path: '**/go.sum'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: pip install uharfbuzz==0.57.0
+      - run: sudo apt-get update && sudo apt-get install -y fonts-noto-core
+      - run: npm install --no-save playwright && npx playwright install --with-deps chromium
+      - run: make conformance
+
+  fuzz:
+    name: Fuzz
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+          cache-dependency-path: '**/go.sum'
+      - run: make fuzz FUZZTIME=60s

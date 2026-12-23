@@ -16,7 +16,6 @@ type applier struct {
 
 	props     uint32
 	mask      uint32
-	zwnj, zwj bool // do not stop at joiners
 	syllable  bool // stay within the syllable
 	random    bool
 	forward   bool

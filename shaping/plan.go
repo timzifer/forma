@@ -104,13 +104,13 @@ type plan struct {
 
 	frac, numr, dnom, rtlm, kernMask uint32
 
-	hasFrac, hasVert, hasMark            bool
-	zeroMarks, fallbackClasses           bool
-	fallbackMarks, adjustMarks           bool
-	gpos, kern, fallbackKern, morx, kerx bool
-	arabic                               *arabicPlan
-	indic                                *indicPlan
-	masks                                [8]uint32 // of the shaper of the script
+	hasFrac, hasVert, hasMark  bool
+	zeroMarks, fallbackClasses bool
+	fallbackMarks, adjustMarks bool
+	gpos, kern, morx, kerx     bool
+	arabic                     *arabicPlan
+	indic                      *indicPlan
+	masks                      [8]uint32 // of the shaper of the script
 }
 
 type planKey struct {

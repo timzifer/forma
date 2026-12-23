@@ -11,7 +11,6 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/timzifer/forma/font"
 )
 
 // An oracle is a HarfBuzz in another process. It takes a list of questions and
@@ -123,17 +122,4 @@ func allFonts(t testing.TB) []string {
 		t.Skip("no fonts")
 	}
 	return out
-}
-
-func load(t testing.TB, path string) *font.Font {
-	t.Helper()
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	f, err := font.Parse(data)
-	if err != nil {
-		t.Skip(path, err)
-	}
-	return f
 }

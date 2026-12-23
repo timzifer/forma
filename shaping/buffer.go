@@ -56,8 +56,6 @@ type pos struct {
 
 func (g *info) category() ucd.Category { return ucd.Category(g.uni & uniCategory) }
 func (g *info) uniMark() bool          { return g.category().Mark() }
-func (g *info) zwj() bool              { return g.uni&(uniCategory|uniZWJ) == uint16(ucd.Cf)|uniZWJ }
-func (g *info) zwnj() bool             { return g.uni&(uniCategory|uniZWNJ) == uint16(ucd.Cf)|uniZWNJ }
 func (g *info) hidden() bool           { return g.uni&uniHidden != 0 }
 func (g *info) mark() bool             { return g.props&propMark != 0 }
 func (g *info) substituted() bool      { return g.props&propSubstituted != 0 }
@@ -204,8 +202,7 @@ func (b *buffer) room(in, out int) {
 	}
 }
 
-func (b *buffer) cur(i int) *info { return &b.info[b.idx+i] }
-func (b *buffer) prev() *info     { return &b.out[b.n-1] }
+func (b *buffer) prev() *info { return &b.out[b.n-1] }
 
 // next copies n glyphs.
 func (b *buffer) next(n int) {
@@ -503,15 +500,6 @@ func (b *buffer) ligature() uint8 {
 		b.serial++
 	}
 	return b.serial & 7
-}
-
-// syllables calls f for each syllable.
-func (b *buffer) syllables(f func(start, end int)) {
-	for i := 0; i < len(b.info); {
-		j := b.syllableEnd(i)
-		f(i, j)
-		i = j
-	}
 }
 
 func (b *buffer) syllableEnd(i int) int {
