@@ -49,6 +49,8 @@ type Engine struct {
 	alt, old []cluster // of the last cut
 	from     int
 	parts    []part
+	central  bool          // the baseline is in the middle of the line
+	turns    map[turn]bool // which characters fonts have for vertical text
 }
 
 // An item is a piece of a paragraph that is shaped at once.
@@ -57,6 +59,7 @@ type item struct {
 	style      int32
 	level      bidi.Level
 	tab        bool
+	stance     stance
 	script     ucd.Script
 	font       *font.Font
 	scale      float64
@@ -125,6 +128,11 @@ func (e *Engine) Into(l *Layout, text string, st Style, spans []Span, p Paragrap
 	e.arena = e.arena[:0]
 	if !(e.p.Width > 0) {
 		e.p.Width = 0
+	}
+	l.writing = p.Writing
+	e.central = p.Writing != Horizontal && st.Orientation != Sideways
+	if e.p.Direction == Auto && p.Writing != Horizontal && st.Orientation == Upright {
+		e.p.Direction = LTR
 	}
 	next := 1 // of the styles
 	for start := 0; ; {
@@ -195,6 +203,7 @@ func (e *Engine) itemize(next int) int {
 	l, start, stop := e.l, e.par[0], e.par[1]
 	text := e.text
 	script, known := ucd.Common, false
+	vertical := e.p.Writing != Horizontal
 	first := 0 // of the items whose script is not known yet
 	e.open = e.open[:0]
 	for i := start; i < stop; {
@@ -224,10 +233,13 @@ func (e *Engine) itemize(next int) int {
 			it.script = e.bracket(r, script)
 		}
 		it.font = l.styles[st].choose(text[i:j])
+		if vertical && !it.tab {
+			it.stance, it.level = e.pose(st, it.font, r, it.level)
+		}
 		i = j
 		if n := len(e.items); n > 0 {
 			p := &e.items[n-1]
-			if p.style == it.style && p.level == it.level && p.script == it.script && p.font == it.font && !p.tab && !it.tab {
+			if p.style == it.style && p.level == it.level && p.script == it.script && p.font == it.font && p.stance == it.stance && !p.tab && !it.tab {
 				p.end = it.end
 				continue
 			}
@@ -343,10 +355,17 @@ func (e *Engine) shape(dst []cluster, i int, start, end int32) []cluster {
 	glyphs := e.glyphs(it, st, int(start), int(end))
 	e.pieces = append(e.pieces, piece{int32(i), start, glyphs})
 	letter := float64(st.LetterSpacing)
-	if joins(it.script) {
+	if it.stance != upright && joins(it.script) {
 		letter = 0
 	}
 	first := len(dst)
+	if it.stance == combined {
+		c := cluster{start: start, end: end, piece: n, g1: int32(len(glyphs)), adv: float64(st.Size) + letter}
+		if e.p.Cell > 0 {
+			c.adv = 2 * float64(e.p.Cell)
+		}
+		return append(dst, c)
+	}
 	step, g := 1, 0
 	if it.level&1 != 0 {
 		step, g = -1, len(glyphs)-1
@@ -356,7 +375,7 @@ func (e *Engine) shape(dst []cluster, i int, start, end int32) []cluster {
 		c := cluster{start: start + at, piece: n, g0: int32(g), g1: int32(g)}
 		sum := int64(0)
 		for g >= 0 && g < len(glyphs) && glyphs[g].Cluster == at {
-			sum += int64(glyphs[g].XAdvance)
+			sum += it.advance(&glyphs[g])
 			if glyphs[g].Flags&shaping.UnsafeToBreak != 0 {
 				c.flags |= isUnsafe
 			}
@@ -454,14 +473,24 @@ func (e *Engine) glyphs(it *item, st *style, start, end int) []shaping.Glyph {
 	if it.level&1 != 0 {
 		in.Direction = shaping.RTL
 	}
+	if it.stance == upright {
+		in.Direction += shaping.TTB - shaping.LTR
+	}
 	e.feats = append(e.feats[:0], st.Features...)
 	for i := range e.feats {
 		e.feats[i].Start, e.feats[i].End = 0, 0
 	}
-	if st.LetterSpacing != 0 && !joins(it.script) {
+	if it.stance == upright && joins(it.script) {
+		// Letters that stand on top of each other are not joined.
+		for _, t := range alone {
+			e.feats = append(e.feats, shaping.Feature{Tag: t})
+		}
+	} else if st.LetterSpacing != 0 && !joins(it.script) {
 		e.feats = append(e.feats, shaping.Feature{Tag: liga}, shaping.Feature{Tag: clig}, shaping.Feature{Tag: dlig})
 	}
-	in.Features = e.feats
+	if in.Features = e.feats; it.stance == combined {
+		return e.combine(it, st, &in)
+	}
 	if e.inWord(start) || e.inWord(end) {
 		// What is around has an influence.
 		a, b := max(e.par[0], start-64), min(e.par[1], end+64)

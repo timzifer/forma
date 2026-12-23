@@ -55,8 +55,11 @@ for _, run := range layout.Runs() {
 - **Drawing.** An optional module draws on a
   [stilus](https://github.com/timzifer/stilus) canvas and keeps glyphs.
 
-Unicode 18 is supported throughout. Vertical text can be shaped but not laid out
-yet, and there is no hinting.
+- **Vertical text.** Lines from top to bottom, from right to left or from left to
+  right, with characters upright or turned as in UAX #50, and short numbers side by
+  side.
+
+Unicode 18 is supported throughout. There is no hinting.
 
 ## Thai, Lao, Khmer and Burmese
 
@@ -70,6 +73,26 @@ engine := forma.Engine{Dictionaries: words.All()}
 
 or takes the ones it needs, such as `thai.Dictionary` from `forma/words/thai`.
 Without, a line breaks at spaces, or anywhere if a word is too long for it.
+
+## Vertical text
+
+```go
+l := engine.Layout("平成12年、東京", style, forma.Paragraph{Width: 400, Writing: forma.VerticalRL})
+renderer.Draw(canvas, l, matrix, paint)
+```
+
+A vertical layout is a horizontal one that is turned to the right by a quarter when it
+is drawn. So x goes along the line in either, everything about lines, carets and
+selections means the same, and `Width` is how long lines are. `ToPage` and `FromPage`
+convert positions; they do nothing to those of horizontal text:
+
+```go
+position := l.HitTest(l.FromPage(mouseX, mouseY))
+```
+
+Who draws the runs without `forma/raster` turns the layout, and the glyphs of runs with
+`Upright` back. `Style.Orientation` has all characters upright or all turned, and a span
+with `Style.Combine` puts a number into the place of one character.
 
 ## Fonts of the system
 
@@ -142,6 +165,7 @@ func label(text string, st forma.Style) *forma.Layout {
 | Fonts of the system | fontconfig: style and characters of 382 fonts |
 | WOFF and WOFF2 | fontTools and Google's Brotli: 407 files |
 | Layout | Chromium: the place of each character in 3000 random paragraphs, of which 19 differ |
+| Vertical text | Chromium: the place of each character in 2000 random paragraphs, of which fewer than 10 differ, and pictures |
 | Drawing | Chromium: 1071 glyphs, the worst with a mean difference of 0.73 of 255 |
 
 Exceptions are listed with reasons in [docs/adr](docs/adr) and next to the
@@ -163,7 +187,7 @@ the font says.
 `make offline` insists on all of them.
 See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-Next: vertical text, and a cache for parts of layouts that change.
+Next: a cache for parts of layouts that change.
 
 ## License
 

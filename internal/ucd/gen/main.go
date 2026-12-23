@@ -289,6 +289,7 @@ func main() {
 		{"Consonant", "Indic_Conjunct_Break is Consonant", func(r int) bool { return consonant[r] }},
 		{"ConjunctExtend", "Indic_Conjunct_Break is Extend", func(r int) bool { return incbExtend[r] }},
 		{"Upright", "Vertical_Orientation is U or Tu", func(r int) bool { return vo[r] == "U" || vo[r] == "Tu" }},
+		{"Turns", "Vertical_Orientation is Tr", func(r int) bool { return vo[r] == "Tr" }},
 		{"Decomposes", "has a canonical decomposition", func(r int) bool { _, ok := decomp[rune(r)]; return ok || r >= 0xAC00 && r <= 0xD7A3 }},
 		{"ComposesBack", "is the second character of a composition", func(r int) bool { return second[rune(r)] || r >= 0x1161 && r <= 0x1175 || r >= 0x11A8 && r <= 0x11C2 }},
 	}

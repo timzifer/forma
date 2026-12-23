@@ -30,7 +30,7 @@ type browserCase struct {
 }
 
 type browserResult struct {
-	Chars         []*[3]float32
+	Chars         []*[4]float32
 	Width, Height float32
 }
 

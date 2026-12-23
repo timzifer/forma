@@ -20,7 +20,7 @@ const { chromium } = require('playwright');
     const t = document.getElementById('t');
     const range = document.createRange();
     return cases.map(c => {
-      t.style.cssText = `font-size:${c.size}px;width:${c.width ? c.width + 'px' : 'max-content'};${c.css || ''}`;
+      t.style.cssText = `font-size:${c.size}px;inline-size:${c.width ? c.width + 'px' : 'max-content'};${c.css || ''}`;
       t.dir = c.dir || 'auto';
       t.style.unicodeBidi = 'plaintext';
       t.textContent = c.text;
@@ -31,7 +31,7 @@ const { chromium } = require('playwright');
         range.setEnd(node, i + n);
         const r = range.getClientRects();
         const b = r[r.length - 1];
-        chars.push(b ? [b.left, b.right, b.top] : null);
+        chars.push(b ? [b.left, b.right, b.top, b.bottom] : null);
         i += n;
       }
       const box = t.getBoundingClientRect();

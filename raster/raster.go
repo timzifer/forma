@@ -51,10 +51,20 @@ type weight struct {
 	bold float32
 }
 
-// Draw draws a layout. m takes its coordinates to those of the canvas. The text
+// Page returns the matrix from the coordinates of a layout to those on the page: that of
+// forma.Layout.ToPage.
+func Page(l *forma.Layout) stilus.Matrix {
+	if l.Writing() == forma.Horizontal {
+		return stilus.Identity
+	}
+	return stilus.Matrix{0, 1, -1, 0, float64(l.Metrics().Height), 0}
+}
+
+// Draw draws a layout. m takes coordinates on the page to those of the canvas. The text
 // of span i has the paint spans[i], and all other text the paint paint.
 func (r *Renderer) Draw(c *stilus.Canvas, l *forma.Layout, m stilus.Matrix, paint *stilus.Paint, spans ...*stilus.Paint) {
 	runs := l.Runs()
+	m = Page(l).Mul(m)
 	for i := range runs {
 		run := &runs[i]
 		p := paint
@@ -65,7 +75,8 @@ func (r *Renderer) Draw(c *stilus.Canvas, l *forma.Layout, m stilus.Matrix, pain
 	}
 }
 
-// DrawRun draws a run of a layout.
+// DrawRun draws a run of a layout. m takes coordinates of the layout to those of the
+// canvas; for vertical text it begins with Page.
 func (r *Renderer) DrawRun(c *stilus.Canvas, run *forma.Run, m stilus.Matrix, paint *stilus.Paint) {
 	if run.Font == nil || len(run.Glyphs) == 0 || !(run.Size > 0) || paint == nil {
 		return
@@ -75,9 +86,14 @@ func (r *Renderer) DrawRun(c *stilus.Canvas, run *forma.Run, m stilus.Matrix, pa
 	if !visible(c, forma.Rect{X0: run.X - d, Y0: run.Baseline - d, X1: run.X + run.Width + d, Y1: run.Baseline + d}, m) {
 		return
 	}
+	turn := stilus.Matrix{1 - float64(run.Squeeze), 0, 0, 1, 0, 0}
+	if run.Upright {
+		turn = stilus.Matrix{0, float64(run.Squeeze) - 1, 1, 0, 0, 0}
+	}
 	for i := range run.Glyphs {
 		g := &run.Glyphs[i]
-		r.DrawGlyph(c, run.Font, g.GID, run.Size, run.Embolden, run.Slant, stilus.Translate(float64(g.X), float64(g.Y)).Mul(m), paint)
+		turn[4], turn[5] = float64(g.X), float64(g.Y)
+		r.DrawGlyph(c, run.Font, g.GID, run.Size, run.Embolden, run.Slant, turn.Mul(m), paint)
 	}
 }
 
