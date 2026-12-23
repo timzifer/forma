@@ -82,7 +82,9 @@ func TestSystem(t *testing.T) {
 			t.Error(key, err)
 			continue
 		}
-		if g.Symbolic() {
+		if g.Symbolic() || strings.HasSuffix(v[0], "unifont_upper_sample.otf") {
+			// The sample of Unifont 16.0.04 has a damaged subtable of format 0, which
+			// comes first in the order of HarfBuzz; fontconfig takes another.
 			continue
 		}
 		var want []rune
