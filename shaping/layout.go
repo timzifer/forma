@@ -438,7 +438,47 @@ type subtable struct {
 	class2 classDef // input, second glyph of pairs
 	class3 classDef // lookahead
 	covs   []coverage
-	nb, ni int // how many of covs are for backtrack and input
+	nb, ni int    // how many of covs are for backtrack and input
+	starts digest // of cov
+	second digest // of ligatures
+}
+
+// A digest says quickly for most glyphs that they are not in a set.
+type digest [2]uint64
+
+func (s *digest) add(g int) {
+	s[0] |= 1 << (g & 63)
+	s[1] |= 1 << (g >> 6 & 63)
+}
+
+// addRange adds the glyphs from a to b, which are in order.
+func (s *digest) addRange(a, b int) {
+	for g := a; g <= min(b, a+63); g++ {
+		s[0] |= 1 << (g & 63)
+	}
+	for g := a >> 6; g <= min(b>>6, a>>6+63); g++ {
+		s[1] |= 1 << (g & 63)
+	}
+}
+
+func (s *digest) maybe(g font.GID) bool {
+	return s[0]>>(g&63)&(s[1]>>(g>>6&63))&1 != 0
+}
+
+// seconds collects the second glyphs of ligatures in n sets.
+func seconds(d be.Data, n int) (s digest) {
+	left := 1 << 16
+	for i := range n {
+		set := d.At16(6 + 2*i)
+		for j := range set.Count(0, 2, 2) {
+			l := set.At16(2 + 2*j)
+			if left--; left < 0 || l.U16(2) == 1 {
+				return digest{1<<64 - 1, 1<<64 - 1}
+			}
+			s.add(l.U16(4))
+		}
+	}
+	return s
 }
 
 // Kinds of subtables.
@@ -543,8 +583,11 @@ func (f *layoutFont) subtable(d be.Data, kind int) (s subtable, ok bool) {
 	case subSingle:
 		s.n = d.Count(4, 6, 2)
 		s.at = d.I16(4)
-	case subMultiple, subAlternate, subLigature:
+	case subMultiple, subAlternate:
 		s.n = d.Count(4, 6, 2)
+	case subLigature:
+		s.n = d.Count(4, 6, 2)
+		s.second = seconds(d, s.n)
 	case subContext:
 		switch format {
 		case 1:
@@ -615,6 +658,7 @@ func (f *layoutFont) subtable(d be.Data, kind int) (s subtable, ok bool) {
 		}
 		s.cov = s.covs[s.nb]
 	}
+	eachCovered(s.cov.d, func(a, b, _ int) { s.starts.addRange(a, b) })
 	return s, true
 }
 

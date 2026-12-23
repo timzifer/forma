@@ -105,9 +105,13 @@ func (c *applier) string(l *lookup, bit uint64) {
 
 // lookup applies the first rule that fits at the present glyph.
 func (c *applier) lookup(l *lookup) bool {
+	g := c.b.info[c.b.idx].gid
 	for i := range l.subs {
 		s := &l.subs[i]
-		if n := s.cov.index(c.b.info[c.b.idx].gid); n >= 0 && c.subtable(s, n) {
+		if !s.starts.maybe(g) {
+			continue
+		}
+		if n := s.cov.index(g); n >= 0 && c.subtable(s, n) {
 			return true
 		}
 	}
@@ -146,6 +150,20 @@ func (m *matcher) match(i int, g font.GID) bool {
 		return m.class.class(g) == v
 	}
 	return int(g) == v
+}
+
+// peek returns the glyph after the present one that the lookup does not skip.
+// A rule for more than one glyph can only fit if it has this one second. If
+// that is not so, because the glyph can be skipped by some rules, sure is false.
+// At the end of the text g is -1.
+func (c *applier) peek() (g int, sure bool) {
+	in := c.b.info
+	for i := c.b.idx + 1; i < len(in); i++ {
+		if p := &in[i]; c.fits(p, c.props) {
+			return int(p.gid), !p.ignorable() || p.uni&c.blockIn != 0 && p.uni&c.blockCtx != 0
+		}
+	}
+	return -1, true
 }
 
 // next returns the first glyph after i that the lookup does not skip, if it is
@@ -441,7 +459,14 @@ func (c *applier) subtable(s *subtable, i int) bool {
 	case subAlternate:
 		return i < s.n && c.alternate(d.At16(6+2*i))
 	case subLigature:
-		return i < s.n && c.ligatures(d.At16(6+2*i))
+		if i >= s.n {
+			return false
+		}
+		g, sure := c.peek()
+		if sure && (g < 0 && s.second[0]+1 != 0 || g >= 0 && !s.second.maybe(font.GID(g))) {
+			return false
+		}
+		return c.ligatures(d.At16(6+2*i), g, sure)
 	case subContext:
 		return c.contexts(s, i)
 	case subChain:
@@ -480,16 +505,23 @@ func (c *applier) contexts(s *subtable, i int) bool {
 		if s.ni == 1 {
 			m.covs = nil
 		}
+		if g, sure := c.peek(); s.ni > 1 && sure && (g < 0 || s.covs[1].index(font.GID(g)) < 0) {
+			return false
+		}
 		return c.context(s.ni, &m, s.n, d, s.at)
 	}
 	if i >= s.n {
 		return false
 	}
 	set := d.At16(at)
+	second, sure := c.peek()
+	if m.class != nil && second >= 0 {
+		second = m.class.class(font.GID(second))
+	}
 	for j := range set.Count(0, 2, 2) {
 		r := set.At16(2 + 2*j)
 		n := r.U16(0)
-		if n == 0 || n > maxContext {
+		if n == 0 || n > maxContext || sure && n > 1 && r.U16(4) != second {
 			continue
 		}
 		m.d, m.at = r, 4
@@ -511,12 +543,23 @@ func (c *applier) chains(s *subtable, i int) bool {
 		b.class, in.class, a.class = &s.class1, &s.class2, &s.class3
 	case 3:
 		b.covs, in.covs, a.covs = s.covs[:s.nb], s.covs[s.nb+1:s.nb+s.ni], s.covs[s.nb+s.ni:]
+		if len(s.covs) > s.nb+1 {
+			if g, sure := c.peek(); sure && (g < 0 || s.covs[s.nb+1].index(font.GID(g)) < 0) {
+				return false
+			}
+		}
 		return c.chain(s.nb, &b, s.ni, &in, len(a.covs), &a, s.n, d, s.at)
 	}
 	if i >= s.n {
 		return false
 	}
 	set := d.At16(at)
+	second, sure := c.peek()
+	after := second
+	if in.class != nil && second >= 0 {
+		g := font.GID(second)
+		second, after = in.class.class(g), a.class.class(g)
+	}
 	for j := range set.Count(0, 2, 2) {
 		r := set.At16(2 + 2*j)
 		nb := r.U16(0)
@@ -528,6 +571,9 @@ func (c *applier) chains(s *subtable, i int) bool {
 		a.d, a.at = r, at+2
 		at += 2 + 2*na
 		if n == 0 || n > maxContext || at > len(r) {
+			continue
+		}
+		if sure && (n > 1 && r.U16(in.at) != second || n == 1 && na > 0 && r.U16(a.at) != after) {
 			continue
 		}
 		if c.chain(nb, &b, n, &in, na, &a, r.U16(at), r, at+2) {
@@ -619,14 +665,11 @@ func (c *applier) alternate(d be.Data) bool {
 	return true
 }
 
-func (c *applier) ligatures(d be.Data) bool {
+func (c *applier) ligatures(d be.Data, second int, sure bool) bool {
 	n := d.Count(0, 2, 2)
 	if n == 0 {
 		return false
 	}
-	// Most often the second glyph fits none of them.
-	b := c.b
-	second := c.next(b.idx, 0, nil)
 	for i := range n {
 		l := d.At16(2 + 2*i)
 		g, count := font.GID(l.U16(0)), l.U16(2)
@@ -637,7 +680,8 @@ func (c *applier) ligatures(d be.Data) bool {
 		if count == 0 || count > maxContext {
 			continue
 		}
-		if second >= 0 && b.has&hasIgnorables == 0 && int(b.info[second].gid) != l.U16(4) {
+		// Most often the second glyph fits none of them.
+		if sure && second != l.U16(4) {
 			continue
 		}
 		m := matcher{d: l, at: 4}
