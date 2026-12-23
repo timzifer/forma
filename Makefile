@@ -1,5 +1,5 @@
 # Everything runs locally. The comparisons need Python with uharfbuzz 0.57.0, or
-# Docker, and Node with the Chromium of Playwright 1.63.0; make stage gets what
+# Docker, fontTools with brotli, and Node with the Chromium of Playwright 1.63.0; make stage gets what
 # of it is missing. make conformance skips what is not there, make offline does
 # not.
 FUZZTIME ?= 10s
@@ -30,6 +30,9 @@ fuzz:
 	go test ./font -run '^$$' -fuzz FuzzDamage -fuzztime $(FUZZTIME) -fuzzminimizetime 1x
 	go test ./shaping -run '^$$' -fuzz FuzzText -fuzztime $(FUZZTIME) -fuzzminimizetime 1x
 	go test ./shaping -run '^$$' -fuzz FuzzDamage -fuzztime $(FUZZTIME) -fuzzminimizetime 1x
+	go test ./woff -run '^$$' -fuzz FuzzDecode -fuzztime $(FUZZTIME) -fuzzminimizetime 1x
+	go test ./woff -run '^$$' -fuzz FuzzTransform -fuzztime $(FUZZTIME) -fuzzminimizetime 1x
+	go test ./internal/brotli -run '^$$' -fuzz FuzzDecode -fuzztime $(FUZZTIME) -fuzzminimizetime 1x
 	cd raster && go test . -run '^$$' -fuzz FuzzPaint -fuzztime $(FUZZTIME) -fuzzminimizetime 1x
 
 bench:
@@ -45,6 +48,8 @@ stage: ## get what the comparisons need, to run them later without a network
 	@python3 -c 'import uharfbuzz; assert uharfbuzz.__version__ == "0.57.0"' 2>/dev/null || \
 		docker image inspect forma-oracle:0.57.0 >/dev/null 2>&1 || \
 		pip install uharfbuzz==0.57.0
+	@python3 -c 'import brotli, fontTools; assert (fontTools.version, brotli.__version__) == ("4.69.1", "1.2.1")' 2>/dev/null || \
+		pip install fonttools==4.69.1 brotli==1.2.1
 	@cd conformance/oracle && node -e 'if (require("playwright/package.json").version != "1.63.0") throw 0' 2>/dev/null || \
 		{ npm ci && npx playwright install chromium; }
 	cd conformance && go test -count=1 -v -run TestFixtures .

@@ -9,9 +9,13 @@ include the work of others:
   Character Database, under the Unicode License v3
   (https://www.unicode.org/license.txt). Copyright (c) 1991-2026 Unicode, Inc.
 
+- The dictionary, the transforms and the contexts in internal/brotli are data of
+  the format, as in RFC 7932 and in Google's Brotli, under the MIT License:
+  Copyright (c) 2009, 2010, 2013-2016 by the Brotli Authors.
+
 For tests only, and not part of any build:
 
-- The fonts in internal/testfonts/data are under the SIL Open Font License, see
+- The fonts in internal/testfonts/data and woff/testdata are under the SIL Open Font License, see
   OFL.txt there.
 - conformance/testdata/fonts/test_glyphs-glyf_colr_1.ttf is from
   googlefonts/color-fonts, under the Apache License 2.0, see the file beside it.

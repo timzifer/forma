@@ -77,7 +77,7 @@ var ids atomic.Uint64
 const maxFonts = 1024
 
 var (
-	errFormat  = errors.New("font: not a TrueType or OpenType font")
+	errFormat  = errors.New("font: not a TrueType or OpenType font (package woff unpacks WOFF)")
 	errDamaged = errors.New("font: the font is damaged")
 )
 
