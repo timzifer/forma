@@ -247,3 +247,19 @@ func midLetter(c ucd.Word) bool {
 func midNumber(c ucd.Word) bool {
 	return c == ucd.WBMidNum || c == ucd.WBMidNumLet || c == ucd.WBSingleQuote
 }
+
+// IsWord reports whether s has a letter, a digit or a picture, so that it is
+// not only space and punctuation.
+func IsWord(s string) bool {
+	for _, r := range s {
+		p := ucd.Lookup(r)
+		switch p.Category {
+		case ucd.Lu, ucd.Ll, ucd.Lt, ucd.Lm, ucd.Lo, ucd.Nd, ucd.Nl, ucd.No:
+			return true
+		}
+		if p.Flags&ucd.EmojiPresentation != 0 {
+			return true
+		}
+	}
+	return false
+}
