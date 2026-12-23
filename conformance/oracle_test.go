@@ -10,7 +10,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-
 )
 
 // An oracle is a HarfBuzz in another process. It takes a list of questions and
