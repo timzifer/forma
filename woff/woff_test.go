@@ -73,6 +73,29 @@ func TestDecode(t *testing.T) {
 	}
 }
 
+// TestMetricsAlone unpacks a font in which only the table hmtx is transformed,
+// made with fontTools 4.69.1: WOFF2FlavorData(transformedTables=["hmtx"]).
+func TestMetricsAlone(t *testing.T) {
+	want := read(t, "../internal/testfonts/data/NotoSansDevanagari.ttf")
+	packed := read(t, "testdata/NotoSansDevanagari-hmtx.woff2")
+	got, err := Decode(packed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	same(t, parse(t, got), parse(t, want))
+	hmtx := func(b []byte) []byte {
+		for e := b[12:]; ; e = e[16:] {
+			if string(e[:4]) == "hmtx" {
+				off, size := binary.BigEndian.Uint32(e[8:]), binary.BigEndian.Uint32(e[12:])
+				return b[off : off+size]
+			}
+		}
+	}
+	if !bytes.Equal(hmtx(got), hmtx(want)) {
+		t.Error("the table hmtx differs")
+	}
+}
+
 // stored is data in the format of Brotli that is not compressed.
 func stored(b []byte) []byte {
 	out := []byte{}
@@ -164,6 +187,7 @@ func TestCollection(t *testing.T) {
 }
 
 func FuzzDecode(f *testing.F) {
+	f.Add(read(f, "testdata/NotoSansDevanagari-hmtx.woff2"))
 	for _, name := range []string{"SourceSerifVariable", "NotoSansDevanagari"} {
 		for _, ext := range []string{".woff", ".woff2"} {
 			f.Add(read(f, "testdata/"+name+ext))
@@ -213,4 +237,14 @@ func BenchmarkDecode(b *testing.B) {
 			}
 		})
 	}
+}
+
+func FuzzLeftEdges(f *testing.F) {
+	f.Add([]byte{0, 1, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0}, []byte{0, 0, 0, 6}, 1, false)
+	f.Fuzz(func(t *testing.T, glyf, loca []byte, n int, long bool) {
+		n &= 0xffff
+		if left := leftEdges(glyf, loca, n, long); left != nil && len(left) != n {
+			t.Fatal(len(left), n)
+		}
+	})
 }

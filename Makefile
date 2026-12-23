@@ -38,6 +38,7 @@ fuzz:
 	go test ./font -run '^$$' -fuzz FuzzSubset -fuzztime $(FUZZTIME) -fuzzminimizetime 1x
 	go test ./woff -run '^$$' -fuzz FuzzDecode -fuzztime $(FUZZTIME) -fuzzminimizetime 1x
 	go test ./woff -run '^$$' -fuzz FuzzTransform -fuzztime $(FUZZTIME) -fuzzminimizetime 1x
+	go test ./woff -run '^$$' -fuzz FuzzLeftEdges -fuzztime $(FUZZTIME) -fuzzminimizetime 1x
 	go test ./internal/brotli -run '^$$' -fuzz FuzzDecode -fuzztime $(FUZZTIME) -fuzzminimizetime 1x
 	cd raster && go test . -run '^$$' -fuzz FuzzPaint -fuzztime $(FUZZTIME) -fuzzminimizetime 1x
 

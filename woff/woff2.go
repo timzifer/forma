@@ -17,6 +17,7 @@ const (
 	locaTag = 'l'<<24 | 'o'<<16 | 'c'<<8 | 'a'
 	hmtxTag = 'h'<<24 | 'm'<<16 | 't'<<8 | 'x'
 	hheaTag = 'h'<<24 | 'h'<<16 | 'e'<<8 | 'a'
+	maxpTag = 'm'<<24 | 'a'<<16 | 'x'<<8 | 'p'
 )
 
 // stream reads numbers. Behind the end it gives zeros and sets bad.
@@ -201,6 +202,10 @@ func decode2(data []byte) ([]byte, error) {
 		}
 		if hmtx >= 0 {
 			if h := f.tables[hmtx]; entries[h].transformed && !done[h] {
+				if head, maxp := find(headTag), find(maxpTag); edges == nil && glyf >= 0 && head >= 0 && maxp >= 0 {
+					edges = leftEdges(tables[f.tables[glyf]].data, tables[f.tables[loca]].data,
+						be.Data(tables[f.tables[maxp]].data).U16(4), be.Data(tables[f.tables[head]].data).U16(50) != 0)
+				}
 				if hhea < 0 || edges == nil {
 					return nil, errDamaged
 				}
@@ -218,6 +223,31 @@ func decode2(data []byte) ([]byte, error) {
 		}
 	}
 	return build(tables, faces, collection)
+}
+
+// leftEdges reads the left edges of n glyphs from the tables glyf and loca, or
+// returns nil if loca is too short.
+func leftEdges(glyf, loca be.Data, n int, long bool) []int16 {
+	size := 2
+	if long {
+		size = 4
+	}
+	if len(loca) < size*(n+1) {
+		return nil
+	}
+	at := func(g int) int {
+		if long {
+			return int(loca.U32(4 * g))
+		}
+		return 2 * loca.U16(2*g)
+	}
+	left := make([]int16, n)
+	for g := range left {
+		if from, to := at(g), at(g+1); from+10 <= to && to <= len(glyf) {
+			left[g] = int16(glyf.U16(from + 2))
+		}
+	}
+	return left
 }
 
 // metrics makes the table hmtx, in which the left edges of the glyphs can be
