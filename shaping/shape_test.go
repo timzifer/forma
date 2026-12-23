@@ -194,3 +194,14 @@ func BenchmarkShape(b *testing.B) {
 		})
 	}
 }
+
+func TestScriptOf(t *testing.T) {
+	for s, want := range map[string]string{"(abc": "Latn", "1 \u0301سلام": "Arab", "नमस्ते": "Deva"} {
+		if got := ScriptOf(s).String(); got != want {
+			t.Errorf("%q: %s, want %s", s, got, want)
+		}
+	}
+	if ScriptOf("12 !") != 0 {
+		t.Error("digits have a script")
+	}
+}

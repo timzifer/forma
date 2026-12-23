@@ -21,7 +21,9 @@ type Renderer struct {
 	// Palette is the number of the palette for glyphs in colour.
 	Palette int
 	// OutlineBytes, MaskBytes and ColorBytes limit the memory for shapes, for
-	// masks of small glyphs and for glyphs in colour. Zero is DefaultBytes.
+	// masks of small glyphs and for glyphs in colour. Zero is DefaultBytes. If
+	// ColorBytes is less than zero, glyphs in colour are not kept but drawn each
+	// time, and exactly where they are instead of at a quarter of a pixel.
 	OutlineBytes, MaskBytes, ColorBytes int
 
 	masks    stilus.GlyphCache
@@ -237,7 +239,7 @@ func (r *Renderer) color(c *stilus.Canvas, f *font.Font, g font.GID, size, slant
 	if !(em < 1e6) || math.IsNaN(m[4]+m[5]) || math.Abs(m[4]) > 1e8 || math.Abs(m[5]) > 1e8 {
 		return true
 	}
-	if em > maxEm {
+	if em > maxEm || r.ColorBytes < 0 {
 		if alpha == 255 {
 			r.pictureOn(c, f, g, size, slant, m, gm, text, painted)
 			return true
