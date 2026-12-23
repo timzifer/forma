@@ -1,6 +1,7 @@
 package font
 
 import (
+	"slices"
 	"sync/atomic"
 
 	"github.com/timzifer/forma/internal/be"
@@ -12,12 +13,13 @@ type cmap struct {
 	sub    be.Data
 	format int
 	symbol bool // the characters are at U+F000
+	arabic int  // or at places of their own: the column of arabicSymbols
 	mac    bool // the characters are those of Mac OS Roman
 	vars   be.Data
 	pages  [512]atomic.Pointer[[128]GID]
 }
 
-func (c *cmap) init(t be.Data) {
+func (c *cmap) init(t, os2 be.Data) {
 	n := t.Count(2, 4, 8)
 	find := func(platform, encoding int) bool {
 		for i := range n {
@@ -35,7 +37,18 @@ func (c *cmap) init(t be.Data) {
 	// The order of preference of HarfBuzz.
 	switch {
 	case find(3, 0):
-		c.symbol = true
+		page := 0
+		if os2.U16(0) == 0 {
+			page = os2.U16(62) & 0xFF00
+		}
+		switch page {
+		case 0:
+			c.symbol = true
+		case 0xB200:
+			c.arabic = 1
+		case 0xB300:
+			c.arabic = 2
+		}
 	case find(3, 10), find(0, 6), find(0, 4), find(3, 1), find(0, 3), find(0, 2), find(0, 1), find(0, 0):
 	case find(1, 0):
 		c.mac = true
@@ -99,6 +112,12 @@ func (c *cmap) find(r rune) int {
 		return c.lookup(int(r))
 	}
 	g := c.lookup(int(r))
+	if g == 0 && c.arabic != 0 && r <= 0xFFFF {
+		i, ok := slices.BinarySearchFunc(arabicSymbols[:], uint16(r), func(a [3]uint16, b uint16) int { return int(a[0]) - int(b) })
+		if ok && arabicSymbols[i][c.arabic] != 0 {
+			return c.lookup(int(arabicSymbols[i][c.arabic]))
+		}
+	}
 	if g == 0 && c.symbol && r <= 0xFF {
 		return c.lookup(0xF000 + int(r))
 	}

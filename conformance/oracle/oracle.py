@@ -53,11 +53,14 @@ def shape(q):
     b.add_utf8(q["text"].encode("utf-8", "surrogatepass"), q.get("start", 0), q.get("length", -1))
     if "flags" in q:
         b.flags = hb.BufferFlags(q["flags"])
-    b.guess_segment_properties() if not q.get("script") else None
     for k in ("direction", "script", "language"):
         if q.get(k):
             setattr(b, k, q[k])
-    hb.shape(f, b, dict(q.get("features") or {}))
+    b.guess_segment_properties()
+    features = {}
+    for tag, start, end, value in q.get("features") or []:
+        features.setdefault(tag, []).append((start, end or 0xFFFFFFFF, value))
+    hb.shape(f, b, features)
     return {
         "script": b.script, "direction": b.direction,
         "glyphs": [[i.codepoint, i.cluster, p.x_advance, p.y_advance, p.x_offset, p.y_offset, int(i.flags) & 1]
@@ -67,10 +70,19 @@ def shape(q):
 
 kinds = {"glyphs": glyphs, "cmap": cmap, "shape": shape, "version": lambda q: hb.version_string(),
          "info": lambda q: {"upem": font(q).face.upem, "count": font(q).face.glyph_count}}
+
+
+def answer(x):
+    try:
+        return kinds[x["kind"]](x)
+    except MemoryError:  # HarfBuzz gave up
+        return None
+
+
 for line in sys.stdin:
     q = json.loads(line)
     try:
-        r = [kinds[x["kind"]](x) for x in q]
+        r = [answer(x) for x in q]
     except Exception as e:  # the test shows it
         r = {"error": repr(e)}
     print(json.dumps(r), flush=True)

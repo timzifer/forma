@@ -169,7 +169,7 @@ func parse(data []byte, off int, whole bool) (*Font, error) {
 	p.vlong = min(p.vlong, len(p.vmtx)/4)
 	p.loca, p.glyf = p.Table("loca"), p.Table("glyf")
 	p.vorg = p.Table("VORG")
-	p.cmap.init(p.Table("cmap"))
+	p.cmap.init(p.Table("cmap"), p.Table("OS/2"))
 	p.readAxes()
 	if len(p.glyf) == 0 || p.loca == nil {
 		p.glyf = nil

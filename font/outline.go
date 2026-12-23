@@ -537,3 +537,16 @@ func (o *Outline) contour(p []point) {
 	}
 	o.close()
 }
+
+// ContourPoint returns the place of a point of a glyph with TrueType outlines,
+// by its number in the font. o is used as scratch space.
+func (f *Font) ContourPoint(o *Outline, g GID, i int) (x, y float32, ok bool) {
+	if f.glyf == nil {
+		return 0, 0, false
+	}
+	f.glyphPoints(o, g)
+	if i >= len(o.points) {
+		return 0, 0, false
+	}
+	return o.points[i].x, o.points[i].y, true
+}
