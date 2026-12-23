@@ -16,13 +16,15 @@ test:
 	@test -z "$$(gofmt -l .)" || { gofmt -l .; exit 1; }
 	go vet ./... && go test -race ./...
 	cd raster && go vet ./... && go test -race ./...
+	cd ximage && go vet ./... && go test -race ./...
 	cd fonts && go vet ./... && cd cjk && go vet ./...
 
 wasm: ## the library builds for every kind of target
 	@for t in js/wasm wasip1/wasm windows/amd64 linux/386 linux/arm64; do \
 		echo $$t; \
 		GOOS=$${t%/*} GOARCH=$${t#*/} go build ./... && \
-		(cd raster && GOOS=$${t%/*} GOARCH=$${t#*/} go build ./...) || exit 1; \
+		(cd raster && GOOS=$${t%/*} GOARCH=$${t#*/} go build ./...) && \
+		(cd ximage && GOOS=$${t%/*} GOARCH=$${t#*/} go build ./...) || exit 1; \
 	done
 
 fuzz:
