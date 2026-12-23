@@ -7,6 +7,7 @@ import (
 	"github.com/timzifer/forma/bidi"
 	"github.com/timzifer/forma/internal/ucd"
 	"github.com/timzifer/forma/segment"
+	"github.com/timzifer/forma/shaping"
 )
 
 // lines breaks the clusters of a paragraph into lines.
@@ -213,33 +214,109 @@ func (e *Engine) split(taken *int, k int, width float64) int {
 	}
 }
 
+// What a cut changes is near it, though every letter of a word may be marked as
+// unsafe in a script that joins them. So only a window of the word is shaped
+// again, and it has to end with glyphs that are there already: with same
+// clusters like before, after the outermost margin ones, which miss what is
+// behind the window. If it does not, it is made twice as large, up to widest
+// clusters, so that the work stays in proportion to the text with any font.
+const (
+	margin = 6
+	same   = 4
+	widest = 2048
+)
+
+// window is how large the first one is. Tests compare it with no limit.
+var window = 16
+
 // cut makes it possible to break the line at a place in cluster k of the buffer
 // or before it, by shaping what is around again if need be. It returns the
 // number of clusters before the cut, which can change.
 func (e *Engine) cut(taken *int, k int, at int32) int {
 	e.alt = e.alt[:0]
-	if k < len(e.buf) && (e.buf[k].flags&isUnsafe != 0 || at > e.buf[k].start) {
-		c := e.buf[k]
-		from, to := k, k+1
-		if at == c.start {
+	if k == len(e.buf) || e.buf[k].flags&isUnsafe == 0 && at <= e.buf[k].start {
+		return k
+	}
+	inside := at > e.buf[k].start
+	item := e.pieces[e.buf[k].piece].item
+
+	from := k
+	if !inside {
+		from--
+	}
+	for size := window; ; size *= 2 {
+		for n := k - from; from > 0 && e.buf[from].flags&isUnsafe != 0 && n < size; n++ {
 			from--
 		}
-		for from > 0 && e.buf[from].flags&isUnsafe != 0 {
-			from--
+		e.alt = e.shape(e.alt[:0], int(item), e.buf[from].start, at)
+		if e.buf[from].flags&isUnsafe == 0 || from == 0 {
+			break
 		}
-		for (to < len(e.buf) || e.pull(taken)) && e.buf[to].flags&isUnsafe != 0 && e.buf[to].piece == c.piece {
+		if j := e.meet(from+margin, 1); j > 0 || size >= widest {
+			e.alt = slices.Delete(e.alt, 0, j)
+			if j > 0 {
+				from += margin
+			}
+			break
+		}
+	}
+
+	before, pieces := len(e.alt), len(e.pieces)
+	to := k + 1
+	for size := window; ; size *= 2 {
+		for n := to - k; (to < len(e.buf) || e.pull(taken)) && e.joined(to, item) && n < size; n++ {
 			to++
 		}
-		end := e.buf[to-1].end
-		item := int(e.pieces[c.piece].item)
-		e.alt = e.shape(e.alt[:0], item, e.buf[from].start, at)
-		n := from + len(e.alt)
-		e.alt = e.shape(e.alt, item, at, end)
-		e.from, e.old = from, append(e.old[:0], e.buf[from:to]...)
-		e.buf = slices.Replace(e.buf, from, to, e.alt...)
-		k = n
+		e.alt, e.pieces = e.alt[:before], e.pieces[:pieces]
+		e.alt = e.shape(e.alt, int(item), at, e.buf[to-1].end)
+		if to == len(e.buf) || !e.joined(to, item) {
+			break
+		}
+		if j := e.meet(to-1-margin, -1); j > before || size >= widest {
+			if j > before {
+				e.alt = e.alt[:j]
+				to -= 1 + margin
+			}
+			break
+		}
 	}
-	return k
+	e.from, e.old = from, append(e.old[:0], e.buf[from:to]...)
+	e.buf = slices.Replace(e.buf, from, to, e.alt...)
+	return from + before
+}
+
+// joined reports whether a cluster goes on with the item and cannot be cut off.
+func (e *Engine) joined(k int, item int32) bool {
+	c := &e.buf[k]
+	return c.flags&isUnsafe != 0 && e.pieces[c.piece].item == item
+}
+
+// meet returns which of the clusters of alt is cluster k of the buffer, if it
+// and the next ones in a direction have the same glyphs as there, or else 0.
+func (e *Engine) meet(k, step int) int {
+	if k < 0 || k >= len(e.buf) {
+		return 0
+	}
+	j, found := slices.BinarySearchFunc(e.alt, e.buf[k].start, func(c cluster, at int32) int { return int(c.start - at) })
+	if !found {
+		return 0
+	}
+	for n := range same {
+		a, b := j+n*step, k+n*step
+		if a <= 0 || b < 0 || a >= len(e.alt) || b >= len(e.buf) || !e.equal(&e.alt[a], &e.buf[b]) {
+			return 0
+		}
+	}
+	return j
+}
+
+// equal reports whether clusters show the same text with the same glyphs.
+func (e *Engine) equal(a, b *cluster) bool {
+	return a.start == b.start && a.end == b.end && a.flags == b.flags && a.adv == b.adv &&
+		slices.EqualFunc(e.pieces[a.piece].glyphs[a.g0:a.g1], e.pieces[b.piece].glyphs[b.g0:b.g1], func(a, b shaping.Glyph) bool {
+			a.Cluster, b.Cluster = 0, 0 // they count from other places
+			return a == b
+		})
 }
 
 // extra shapes text that is not in the text of the layout.
@@ -555,9 +632,10 @@ func (e *Engine) finish() {
 			width = max(width, l.lines[i].Width+l.indents[i])
 		}
 	}
-	l.box = width
+	l.box, l.sorted = width, true
 	for i := range l.lines {
 		ln := &l.lines[i]
+		l.sorted = l.sorted && (i == 0 || ln.Bottom() >= l.lines[i-1].Bottom())
 		free := width - ln.Width - l.indents[i]
 		var shift float32
 		switch right := ln.RTL; p.Align {

@@ -295,20 +295,20 @@ func (s *style) choose(c string) *font.Font {
 		}
 	}
 	if picture {
-		if s.Font.HasColor() && has(s.Font, c) {
+		if s.Font.HasColor() && Covers(s.Font, c) {
 			return s.Font
 		}
 		for _, f := range s.Fallback {
-			if f != nil && f.HasColor() && has(f, c) {
+			if f != nil && f.HasColor() && Covers(f, c) {
 				return f
 			}
 		}
 	}
-	if has(s.Font, c) {
+	if Covers(s.Font, c) {
 		return s.Font
 	}
 	for _, f := range s.Fallback {
-		if f != nil && has(f, c) {
+		if f != nil && Covers(f, c) {
 			return f
 		}
 	}
@@ -323,10 +323,13 @@ func (s *style) choose(c string) *font.Font {
 	return s.Font
 }
 
-// has reports whether a font can show a character.
-func has(f *font.Font, c string) bool {
+// Covers reports whether a font can show a character as people see it, which can
+// be several in Unicode. An accent may be missing if the font has the letter
+// with it, and the other way round, as may whatever cannot be seen by itself. An
+// Engine chooses the fonts in Style.Fallback by it.
+func Covers(f *font.Font, character string) bool {
 	last := rune(0)
-	for _, r := range c {
+	for _, r := range character {
 		if f.Glyph(r) == 0 {
 			p := ucd.Lookup(r)
 			if p.Flags&(ucd.Ignorable|ucd.VariationSelector) != 0 || p.Category == ucd.Cc {

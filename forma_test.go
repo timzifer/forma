@@ -370,6 +370,8 @@ func FuzzLayout(f *testing.F) {
 				t.Fatalf("at %d", p0.Offset)
 			}
 		}
+		walk(t, &l, p0, true)
+		walk(t, &l, p0, false)
 		l.Word(p0.Offset)
 		l.NextWord(p0.Offset)
 		l.PreviousWord(p0.Offset)

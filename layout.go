@@ -1,14 +1,17 @@
 package forma
 
 import (
+	"math"
 	"slices"
+	"sort"
 	"sync"
 
 	"github.com/timzifer/forma/font"
 	"github.com/timzifer/forma/segment"
 )
 
-// A Layout is text that was laid out. It can be used by several goroutines, as
+// A Layout is text that was laid out. The zero value is one without lines, where
+// every position is at 0. A Layout can be used by several goroutines, as
 // long as Engine.Into does not use it again.
 type Layout struct {
 	text    string
@@ -24,6 +27,7 @@ type Layout struct {
 	y                  float64
 	width, height, box float32
 	truncated          bool
+	sorted             bool // no line ends higher up than the one before
 }
 
 type style struct {
@@ -72,7 +76,7 @@ func (l *Layout) Metrics() Metrics {
 	return m
 }
 
-// Lines returns the lines. There always is at least one. They must not be
+// Lines returns the lines. An Engine always makes at least one. They must not be
 // changed.
 func (l *Layout) Lines() []Line { return l.lines }
 
@@ -187,6 +191,9 @@ func (l *Layout) edge(ln *Line, at int, upstream bool) (x float32, rtl, ok bool)
 
 // Caret returns the place of a caret.
 func (l *Layout) Caret(p Position) Caret {
+	if len(l.lines) == 0 {
+		return Caret{}
+	}
 	p.Offset = l.snap(p.Offset)
 	i := l.lineOf(p)
 	ln := &l.lines[i]
@@ -204,6 +211,10 @@ func (l *Layout) Caret(p Position) Caret {
 
 // lineAt returns the line at a height.
 func (l *Layout) lineAt(y float32) int {
+	if l.sorted {
+		i := sort.Search(len(l.lines), func(i int) bool { return y < l.lines[i].Bottom() })
+		return min(i, len(l.lines)-1)
+	}
 	for i := range l.lines {
 		if y < l.lines[i].Bottom() {
 			return i
@@ -216,6 +227,9 @@ func (l *Layout) lineAt(y float32) int {
 func (l *Layout) HitTest(x, y float32) Position { return l.hit(l.lineAt(y), x) }
 
 func (l *Layout) hit(i int, x float32) Position {
+	if len(l.lines) == 0 {
+		return Position{}
+	}
 	ln := &l.lines[i]
 	boxes := l.boxesOf(ln)
 	best := -1
@@ -261,7 +275,8 @@ func (l *Layout) settle(p Position, line int) Position {
 }
 
 // Selection returns the rectangles behind the text from start to end, line by
-// line.
+// line. A line without characters has none: how wide to mark it is up to the
+// caller, who finds it in Lines.
 func (l *Layout) Selection(start, end int) []Rect { return l.AppendSelection(nil, start, end) }
 
 // AppendSelection is Selection with the memory of dst.
@@ -270,11 +285,9 @@ func (l *Layout) AppendSelection(dst []Rect, start, end int) []Rect {
 		start, end = end, start
 	}
 	start, end = l.snap(start), l.snap(end)
-	for i := range l.lines {
+	i := sort.Search(len(l.lines), func(i int) bool { return l.lines[i].Next > start })
+	for ; i < len(l.lines) && l.lines[i].Start < end; i++ {
 		ln := &l.lines[i]
-		if ln.Next <= start && ln.Next != ln.Start || ln.Start >= end {
-			continue
-		}
 		first := len(dst)
 		boxes := l.boxesOf(ln)
 		for k := range boxes {
@@ -326,6 +339,9 @@ func (l *Layout) seekBack(at int, b segment.Break) int {
 
 // Word returns the word, the spaces or the punctuation at an offset.
 func (l *Layout) Word(at int) (start, end int) {
+	if len(l.text) == 0 {
+		return 0, 0
+	}
 	at = l.snap(at)
 	if at == len(l.text) {
 		at = l.Previous(at)
@@ -363,11 +379,16 @@ func (l *Layout) PreviousWord(at int) int {
 }
 
 // Left returns the position one character to the left on the screen, and Right
-// the one to the right. At the end of a line they go on to the next.
+// the one to the right. At the edge of a line they go on to the next or the one
+// before, as the first paragraph is read, and enter it from its other edge. At
+// the last edge they stay.
 func (l *Layout) Left(p Position) Position  { return l.step(p, true) }
 func (l *Layout) Right(p Position) Position { return l.step(p, false) }
 
 func (l *Layout) step(p Position, left bool) Position {
+	if len(l.lines) == 0 {
+		return Position{}
+	}
 	p.Offset = l.snap(p.Offset)
 	c := l.Caret(p)
 	ln := &l.lines[c.Line]
@@ -399,23 +420,28 @@ func (l *Layout) step(p Position, left bool) Position {
 	if found {
 		return l.settle(at, c.Line)
 	}
-	if left == ln.RTL {
-		if c.Line+1 < len(l.lines) {
-			return Position{Offset: l.lines[c.Line+1].Start}
-		}
-		return Position{len(l.text), true}
+	// All lines go by the first paragraph. If each went by its own, a caret
+	// would run in circles between two of different directions.
+	next, edge := c.Line-1, float32(math.Inf(-1))
+	if left == l.lines[0].RTL {
+		next = c.Line + 1
 	}
-	if c.Line > 0 {
-		q := Position{l.lines[c.Line-1].End, true}
-		return l.settle(q, c.Line-1)
+	if left {
+		edge = float32(math.Inf(1))
 	}
-	return Position{}
+	if next < 0 || next >= len(l.lines) {
+		return p
+	}
+	return l.hit(next, edge)
 }
 
 // Vertical returns the position some lines further down, or up if lines is
 // negative, that is nearest to x. A caller keeps x while a caret moves up and
 // down. Beyond the first and the last line are the ends of the text.
 func (l *Layout) Vertical(p Position, x float32, lines int) Position {
+	if len(l.lines) == 0 {
+		return Position{}
+	}
 	i := l.lineOf(Position{l.snap(p.Offset), p.Upstream}) + lines
 	if i < 0 {
 		return Position{}
@@ -428,11 +454,17 @@ func (l *Layout) Vertical(p Position, x float32, lines int) Position {
 
 // LineStart returns the start of the line of a position.
 func (l *Layout) LineStart(p Position) Position {
+	if len(l.lines) == 0 {
+		return Position{}
+	}
 	return Position{Offset: l.lines[l.lineOf(Position{l.snap(p.Offset), p.Upstream})].Start}
 }
 
 // LineEnd returns the end of the line of a position.
 func (l *Layout) LineEnd(p Position) Position {
+	if len(l.lines) == 0 {
+		return Position{}
+	}
 	i := l.lineOf(Position{l.snap(p.Offset), p.Upstream})
 	return l.settle(Position{l.lines[i].End, true}, i)
 }
