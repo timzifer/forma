@@ -30,13 +30,14 @@ jobs:
       - name: gofmt
         if: runner.os == 'Linux'
         run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+      # First, as the files are not in memory then: that is what a program meets.
+      - name: Fonts of the system
+        run: go test ./system -count=1 -run TestMachine -v
       - run: go vet ./... && go test ./...
         shell: bash
       - run: go vet ./... && go test ./...
         shell: bash
         working-directory: raster
-      - name: Fonts of the system
-        run: go test ./system -count=1 -run TestMachine -v
 
   cross:
     name: Race detector and other targets
