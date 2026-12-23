@@ -1,0 +1,7 @@
+{
+  "private": true,
+  "description": "Chromium as the reference of the conformance tests",
+  "dependencies": {
+    "playwright": "1.63.0"
+  }
+}

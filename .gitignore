@@ -1,0 +1,5 @@
+/conformance/testdata/unicode
+*.test
+*.prof
+/conformance/out/
+/conformance/oracle/node_modules/
