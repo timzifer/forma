@@ -59,6 +59,35 @@ Unicode 18 is supported throughout. Vertical text can be shaped but not laid out
 yet. There is no hinting, no dictionary for line breaks in Thai or Khmer, and no
 search for the fonts of the system.
 
+## In several goroutines
+
+| | Shared by goroutines | Memory |
+| --- | --- | --- |
+| `font.Font` | yes, it never changes | once for the program |
+| `forma.Layout` | yes, to read | its own: nothing in it belongs to the engine |
+| `forma.Engine` | no, one for each goroutine at a time | a cache of up to `CacheBytes`, 4 MB if not set |
+| `raster.Renderer` | no, one for each canvas at a time | caches of up to 4 MB each if not set |
+
+What `Layout.Runs` and `Layout.Lines` return is the memory of the layout. It must
+not be changed, and stays as it is however the engine is used later, with one
+exception: `Engine.Into` lays out into a layout that is no longer needed, and
+writes over it. `Into` is what does without allocations; `Engine.Layout` makes a
+new layout each time.
+
+A server keeps engines in a `sync.Pool`. The cache grows with the texts an engine
+sees: one that has only laid out a label takes about 6 KB. `CacheBytes` limits it,
+and less than zero turns it off.
+
+```go
+var engines = sync.Pool{New: func() any { return &forma.Engine{CacheBytes: 1 << 20} }}
+
+func label(text string, st forma.Style) *forma.Layout {
+	e := engines.Get().(*forma.Engine)
+	defer engines.Put(e)
+	return e.Layout(text, st, forma.Paragraph{})
+}
+```
+
 ## Packages
 
 | Package | Responsibility |

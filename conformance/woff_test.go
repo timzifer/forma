@@ -19,6 +19,8 @@ import (
 	"github.com/timzifer/forma/woff"
 )
 
+const dejaVuMono = "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf"
+
 const woffVersion = "4.69.1 1.2.1" // fontTools and brotli
 
 // TestBrotli unpacks what another library packed, at every level.
@@ -121,6 +123,16 @@ func glyphData(tables map[string][]byte, g int) []byte {
 	return bytes.TrimRight(b, "\x00")
 }
 
+// metricsFit reports whether the table hmtx has the size that hhea and maxp say.
+func metricsFit(tables map[string][]byte) bool {
+	hhea, maxp := tables["hhea"], tables["maxp"]
+	if len(hhea) < 36 || len(maxp) < 6 {
+		return tables["hmtx"] == nil
+	}
+	full, n := int(binary.BigEndian.Uint16(hhea[34:])), int(binary.BigEndian.Uint16(maxp[4:]))
+	return len(tables["hmtx"]) >= 2*n+2*full
+}
+
 // TestWOFF unpacks fonts that fontTools packed.
 func TestWOFF(t *testing.T) {
 	t.Parallel()
@@ -129,6 +141,12 @@ func TestWOFF(t *testing.T) {
 		if s, err := os.Stat(p); err == nil && s.Size() < 400_000 && i%5 == 0 && !strings.HasSuffix(p, "c") {
 			paths = append(paths, p)
 		}
+	}
+	// fontTools 4.69.1 makes the table hmtx of this font too short if it was
+	// transformed: the font has to be second of three.
+	if _, err := os.Stat(dejaVuMono); err == nil {
+		paths = slices.DeleteFunc(paths, func(p string) bool { return p == dejaVuMono })
+		paths = slices.Insert(paths, 1, dejaVuMono)
 	}
 	dir := t.TempDir()
 	cmd := exec.Command("python3", append([]string{"oracle/woff.py", dir}, paths...)...)
@@ -156,6 +174,19 @@ func TestWOFF(t *testing.T) {
 			}
 			fonts++
 			a, b := fontTables(got), fontTables(ref)
+			if !metricsFit(b) {
+				// The reference contradicts itself. Packing loses nothing, so the
+				// font itself says what is right, if it is sound.
+				source, err := os.ReadFile(path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if s := fontTables(source); metricsFit(s) {
+					t.Logf("%s%s: fontTools and brotli %s make a table hmtx of %d bytes, which does not fit hhea and maxp; compared with the font itself",
+						path, ext, woffVersion, len(b["hmtx"]))
+					ref, b["hmtx"] = source, s["hmtx"] // ref only gives the outlines from here on
+				}
+			}
 			if len(a) != len(b) {
 				t.Errorf("%s%s: %d tables, want %d", path, ext, len(a), len(b))
 			}
