@@ -5,6 +5,7 @@ import (
 
 	"github.com/timzifer/forma/font"
 	"github.com/timzifer/forma/internal/testfonts"
+	"github.com/timzifer/forma/internal/ucd"
 )
 
 func TestSubstitute(t *testing.T) {
@@ -32,5 +33,21 @@ func TestSubstitute(t *testing.T) {
 		if got := Substitute(f, c.g, c.name); got != c.want {
 			t.Errorf("%s of %d is %d, want %d", c.name, c.g, got, c.want)
 		}
+	}
+}
+
+// TestScripts compares the short way for ASCII with the table.
+func TestScripts(t *testing.T) {
+	for r := range rune(0x3100) {
+		want := Tag(0)
+		if s := ucd.Lookup(r).Script; s != ucd.Common && s != ucd.Inherited && s != ucd.Unknown {
+			want = MakeTag(s.Tag())
+		}
+		if got := ScriptOf("1 " + string(r)); got != want {
+			t.Errorf("%U: %v, not %v", r, got, want)
+		}
+	}
+	if MakeTag("ab") != MakeTag("ab  ") || MakeTag("") != MakeTag("    ") || MakeTag("abcde") != MakeTag("abcd") {
+		t.Error("tags are not filled up to four letters")
 	}
 }
