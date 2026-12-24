@@ -419,6 +419,7 @@ type lookup struct {
 	props   uint32 // flags, and in the high half the mark filtering set
 	reverse bool
 	subs    []subtable
+	pairs   *pairCache // for one that only changes the advance of the first glyph
 }
 
 type subtable struct {
@@ -553,6 +554,9 @@ func (f *layoutFont) decode(d be.Data, pos bool) *lookup {
 		if st, ok := f.subtable(s, k); ok {
 			l.subs = append(l.subs, st)
 		}
+	}
+	if l.kerns() && f.take(pairCacheSize*8) {
+		l.pairs = new(pairCache)
 	}
 	return l
 }

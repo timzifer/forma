@@ -93,40 +93,48 @@ func (c *applier) device(d be.Data) int32 {
 
 func round(v float32) int32 { return int32(math.Floor(float64(v) + 0.5)) }
 
+// pair finds the values for a glyph, the i-th of the subtable, and one after it.
+// at is their place in base.
+func (s *subtable) pair(i int, g, h font.GID) (base be.Data, at int, ok bool) {
+	if s.format == 1 {
+		if i >= s.n {
+			return nil, 0, false
+		}
+		base = s.d.At16(10 + 2*i)
+		size := 2 + int(s.size1) + int(s.size2)
+		n := base.Count(0, 2, size)
+		lo, hi := 0, n
+		for lo < hi {
+			m := int(uint(lo+hi) >> 1)
+			if base.U16(2+size*m) < int(h) {
+				lo = m + 1
+			} else {
+				hi = m
+			}
+		}
+		at = 2 + size*lo
+		if lo == n || base.U16(at) != int(h) {
+			return nil, 0, false
+		}
+		return base, at + 2, true
+	}
+	k2 := s.class2.class(h)
+	k1 := s.class1.class(g)
+	if k2 >= s.n2 || k1 >= s.n {
+		return nil, 0, false
+	}
+	return s.d, s.at + (k1*s.n2+k2)*(int(s.size1)+int(s.size2)), true
+}
+
 func (c *applier) pair(s *subtable, i int) bool {
 	b := c.b
 	j := c.next(b.idx, 0, nil)
 	if j < 0 {
 		return false
 	}
-	base, at := s.d, 0
-	g := b.info[j].gid
-	if s.format == 1 {
-		if i >= s.n {
-			return false
-		}
-		base = s.d.At16(10 + 2*i)
-		size := 2 + int(s.size1) + int(s.size2)
-		lo, hi := 0, base.Count(0, 2, size)
-		for lo < hi {
-			m := int(uint(lo+hi) >> 1)
-			if base.U16(2+size*m) < int(g) {
-				lo = m + 1
-			} else {
-				hi = m
-			}
-		}
-		if at = 2 + size*lo; lo == base.Count(0, 2, size) || base.U16(at) != int(g) {
-			return false
-		}
-		at += 2
-	} else {
-		k2 := s.class2.class(g)
-		k1 := s.class1.class(b.info[b.idx].gid)
-		if k2 >= s.n2 || k1 >= s.n {
-			return false
-		}
-		at = s.at + (k1*s.n2+k2)*(int(s.size1)+int(s.size2))
+	base, at, ok := s.pair(i, b.info[b.idx].gid, b.info[j].gid)
+	if !ok {
+		return false
 	}
 	some := c.value(base, base, at, s.v1, &b.pos[b.idx])
 	some = c.value(base, base, at+int(s.size1), s.v2, &b.pos[j]) || some
