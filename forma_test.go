@@ -414,3 +414,30 @@ func BenchmarkLayout(b *testing.B) {
 		})
 	}
 }
+
+// TestInvalid checks that a byte that is not UTF-8 is in the same font as
+// U+FFFD, not in one that has the character with the number of the byte.
+func TestInvalid(t *testing.T) {
+	first := load(t, testfonts.Sans) // with é, without U+FFFD
+	second := load(t, testfonts.WithTables(testfonts.Sans, map[string][]byte{"cmap": {
+		0, 0, 0, 1, 0, 3, 0, 10, 0, 0, 0, 12,
+		0, 12, 0, 0, 0, 0, 0, 28, 0, 0, 0, 0, 0, 0, 0, 1, // format 12, one group
+		0, 0, 0xFF, 0xFD, 0, 0, 0xFF, 0xFD, 0, 0, 0, 5,
+	}}))
+	if first.Glyph(0xE9) == 0 || first.Glyph(0xFFFD) != 0 || second.Glyph(0xFFFD) != 5 {
+		t.Fatal("the fonts do not have the characters that the test needs")
+	}
+	var e Engine
+	for _, s := range []string{"\xe9", "\uFFFD"} {
+		if Covers(first, s) || !Covers(second, s) {
+			t.Errorf("%q is covered by the wrong font", s)
+		}
+		r := e.Layout(s, Style{Font: first, Fallback: []*font.Font{second}, Size: 16}, Paragraph{}).Runs()
+		if len(r) != 1 || r[0].Font != second || len(r[0].Glyphs) != 1 || r[0].Glyphs[0].GID != 5 {
+			t.Errorf("%q has the runs %+v", s, r)
+		}
+	}
+	if !Covers(first, "e") || !Covers(first, "\u00e9") {
+		t.Error("a letter is not covered")
+	}
+}
