@@ -70,6 +70,10 @@ func (c *applier) string(l *lookup, bit uint64) {
 		b.idx = 0
 		return
 	}
+	if l.pairs != nil && !c.vertical {
+		c.kern(l, bit)
+		return
+	}
 	if !c.t.pos {
 		b.clearOut()
 	} else {
