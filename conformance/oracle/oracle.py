@@ -1,6 +1,7 @@
 """Answers questions about fonts with HarfBuzz, one JSON object a line."""
 import json
 import sys
+import time
 
 import uharfbuzz as hb
 
@@ -68,7 +69,29 @@ def shape(q):
     }
 
 
-kinds = {"glyphs": glyphs, "cmap": cmap, "shape": shape, "version": lambda q: hb.version_string(),
+def time_lines(q):
+    """Shapes each line once and says how long that took, and how long as many
+    calls with nothing to shape take. The text is in the buffer before the clock
+    starts."""
+    f, b, clock = font(q), hb.Buffer(), time.perf_counter_ns
+
+    def run(lines):
+        total, n = 0, 0
+        for line in lines:
+            b.clear_contents()
+            b.add_str(line)
+            b.script, b.language, b.direction = q["script"], q["language"], q["direction"]
+            start = clock()
+            hb.shape(f, b)
+            total += clock() - start
+            n += len(b)
+        return total, n
+
+    ns, n = run(q["lines"])
+    return {"ns": ns, "glyphs": n, "calls": run([""] * len(q["lines"]))[0]}
+
+
+kinds = {"time": time_lines, "glyphs": glyphs, "cmap": cmap, "shape": shape, "version": lambda q: hb.version_string(),
          "info": lambda q: {"upem": font(q).face.upem, "count": font(q).face.glyph_count}}
 
 

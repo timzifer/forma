@@ -182,9 +182,9 @@ comparisons in `conformance/`. All parts are also fuzzed, with damaged fonts too
 
 ## Performance
 
-After warm-up, shaping, layout and drawing do not allocate. Shaping takes 1.1 to
-1.9 times as long as HarfBuzz, and 15 to 37 percent of the time of
-go-text/typesetting; see [ADR 1](docs/adr/0001-own-shaper.md). On the same machine, a
+After warm-up, shaping, layout and drawing do not allocate. Shaping takes 0.8 to
+1.4 times as long as HarfBuzz, and 12 to 44 percent of the time of
+go-text/typesetting; `make speed` measures it, see [ADR 1](docs/adr/0001-own-shaper.md). On the same machine, a
 short label takes 2 µs to lay out, or 1 µs if it was seen before.
 
 Caches have budgets, and the work for a text is bounded by its length, whatever
