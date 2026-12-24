@@ -145,6 +145,25 @@ func label(text string, st forma.Style) *forma.Layout {
 }
 ```
 
+## Long texts
+
+Paragraphs do not depend on each other. An editor, or whatever else has a long text that
+changes, keeps a layout for each paragraph and lays out only the one that did:
+
+```go
+engine.Into(&layouts[i], paragraphs[i], style, nil, paragraph)
+```
+
+Their lines are those of the whole text, if each paragraph is given without its line
+feed and starts `Metrics().Height` and `Paragraph.Spacing` below the one before.
+`MaxLines` then counts for each by itself, and so do the offsets, and spans have to be
+split. Without a `Width`, each is aligned to its own longest line. A typed letter takes
+0.04 ms this way in a text of 1 MB, and 200 ms if all of it is laid out.
+
+The paragraphs can also be shared among goroutines, each with an engine of its own. With
+four of them a new text of 100 KB or more is there in half of the time or less; at 10 KB
+there is nothing to gain. `paragraphs_test.go` has both.
+
 ## Packages
 
 | Package | Responsibility |
@@ -195,8 +214,6 @@ the font says.
 `make test` needs only Go. `make check` adds other targets and the comparisons, and
 `make offline` insists on all of them.
 See [CONTRIBUTING.md](CONTRIBUTING.md).
-
-Next: a cache for parts of layouts that change.
 
 ## License
 

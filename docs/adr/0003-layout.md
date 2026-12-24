@@ -30,5 +30,18 @@ apart. Shaping a paragraph once for every candidate of a line would be slow; cut
 19 of the 3000 paragraphs still differ, by kerning at quotation marks and in lines of a part of a word and a space. The
 test fails above 30.
 
-Nothing is laid out again in parts yet: after a change, a paragraph is laid out as a whole. With a warm cache that
-takes about 70 ns for each character.
+A layout is made as a whole, with one goroutine. With a warm cache that takes about 70 ns for each character. Changing
+a part of it in place, or making it with several goroutines, was considered and left out. Offsets and places in a
+`Layout` count from the start of the text, so all that is after a change would have to be moved. Whoever has a long
+text keeps a layout for each paragraph instead, which needs nothing from forma, and `TestParagraphs` makes sure that
+the lines are the same. `BenchmarkLongText`, on a shared machine with 4 cores, Xeon at 2.1 GHz:
+
+| | 10 KB | 100 KB | 1 MB |
+|---|---|---|---|
+| a letter typed, one layout | 0.80 ms | 12.5 ms | 202 ms |
+| a letter typed, a layout for each paragraph | 0.004 ms | 0.005 ms | 0.039 ms |
+| new text, 1 engine without anything in its cache | 2.7 ms | 26 ms | 211 ms |
+| new text, 2 engines | 2.0 ms | 16 ms | 126 ms |
+| new text, 4 engines | 2.5 ms | 12 ms | 84 ms |
+
+A single paragraph of that length is still laid out as a whole.
