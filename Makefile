@@ -5,10 +5,11 @@
 # GPU instead of the software adapter of wgpu.
 FUZZTIME ?= 10s
 SEED ?= 1
+ROUNDS ?= 25
 GPU ?= software
 UNICODE := conformance/testdata/unicode
 
-.PHONY: check test wasm fuzz bench conformance stage offline oracle generate
+.PHONY: check test wasm fuzz bench speed conformance stage offline oracle generate
 
 check: test wasm conformance ## all that must pass before a merge
 
@@ -51,6 +52,9 @@ bench:
 	go test ./... -run '^$$' -bench .
 	cd raster && go test . -run '^$$' -bench .
 	cd conformance && go test . -run '^$$' -bench .
+
+speed: ## measure shaping by forma, HarfBuzz and go-text, one after the other
+	cd conformance && go test . -count=1 -v -run '^TestSpeed$$' -rounds $(ROUNDS)
 
 conformance: ## compare with Unicode's tests, HarfBuzz, FreeType and Chromium
 	cd conformance && go vet ./... && FORMA_GPU=$(GPU) go test -count=1 . -seed $(SEED)

@@ -15,16 +15,20 @@ than HarfBuzz by a factor of 3 to 12. go-opentype was slower still when pinax me
 which is also the reference: a difference in glyphs, places, clusters or flags is a bug, or stands with its reason in
 `conformance/shape_test.go`.
 
-Time per glyph, in nanoseconds, with Go 1.27 on one core of the same machine:
+Time per glyph in nanoseconds, best round / median:
 
-| font and text | HarfBuzz 15 | forma | go-text 0.3.5 |
+| font and text | HarfBuzz 15.0.0 | forma | go-text 0.3.5 |
 |---|---|---|---|
-| Roboto, prose | 67 | 122 | 807 |
-| Roboto, words | 128 | 153 | 934 |
-| Amiri, Arabic | 576 | 645 | 1740 |
-| Noto Nastaliq Urdu | 576 | 815 | 4086 |
+| Roboto, prose | 51 / 74 | 69 / 85 | 571 / 679 |
+| Roboto, words | 85 / 107 | 76 / 100 | 603 / 729 |
+| Amiri, Persian | 588 / 724 | 486 / 615 | 1204 / 1403 |
+| Noto Nastaliq Urdu, Persian | 603 / 751 | 583 / 759 | 2420 / 2904 |
 
-HarfBuzz is called from Python, once for each line of text.
+Measured on 2026-12-24 with `make speed ROUNDS=60`, Go 1.27.5 on linux/amd64, on a shared machine with a Xeon at
+2.1 GHz, so the best rounds say more than the medians. The three take turns, a round of all lines each. HarfBuzz
+is that of uharfbuzz 0.57.0, called from Python once for each line. What such a call takes without a text is measured
+in each round and taken off: 12 % for the words, and at most 2 % for the others. HarfBuzz has the text in its buffer
+before the clock starts, while the time of forma includes reading it.
 
 ## Consequences
 
