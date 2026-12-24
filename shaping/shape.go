@@ -28,7 +28,10 @@ type Tag uint32
 
 // MakeTag makes a tag of a string, filling up with spaces.
 func MakeTag(s string) Tag {
-	return Tag(tag((s + "    ")[:4]))
+	if len(s) < 4 {
+		s = (s + "    ")[:4]
+	}
+	return Tag(tag(s))
 }
 
 // String returns the letters of a tag.

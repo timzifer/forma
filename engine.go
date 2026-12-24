@@ -341,6 +341,9 @@ func (s *style) choose(c string) *font.Font {
 // with it, and the other way round, as may whatever cannot be seen by itself. An
 // Engine chooses the fonts in Style.Fallback by it.
 func Covers(f *font.Font, character string) bool {
+	if len(character) == 1 && f.Glyph(rune(character[0])) != 0 {
+		return true
+	}
 	return ucd.Covered(func(r rune) bool { return f.Glyph(r) != 0 }, character)
 }
 
