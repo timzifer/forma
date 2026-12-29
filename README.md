@@ -1,5 +1,11 @@
 # forma
 
+[![CI](https://github.com/timzifer/forma/actions/workflows/ci.yml/badge.svg)](https://github.com/timzifer/forma/actions/workflows/ci.yml)
+[![Go Reference](https://pkg.go.dev/badge/github.com/timzifer/forma.svg)](https://pkg.go.dev/github.com/timzifer/forma)
+[![Release](https://img.shields.io/github/v/release/timzifer/forma?filter=v*)](https://github.com/timzifer/forma/releases)
+[![Go version](https://img.shields.io/github/go-mod/go-version/timzifer/forma)](go.mod)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 **Text layout for Go**, in pure Go and without dependencies.
 
 Forma turns Unicode text and styles into a reusable layout of positioned
